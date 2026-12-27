@@ -2,7 +2,8 @@
 
 A single-file interval timer for jump rope and workout circuits.
 
-- **Live app:** https://jagmacminiGH01.github.io/jump-rope-timer/
+- **Live app:** https://jagmacminigh01.github.io/jump-rope-timer/
+- **Short link:** https://is.gd/KgwTQs
 - **Landing page:** `index.html`
 - **App:** `workout-timer.html` — open it in any modern browser; no build step, no dependencies, works offline
 - **Architecture doc:** `workout-timer-architecture.html` — interactive system diagram (Archify)
