@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#022c22">
+<title>Jump Rope Interval Timer</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:#f8fafc;min-height:100vh;min-height:100dvh;
+  background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed;
+  transition:background .6s ease;
+  text-align:center;user-select:none;-webkit-user-select:none;
+  padding:14px 14px 20px;
+  overflow-x:hidden;
+}
+/* themes: accent + glass tint + setup-screen mood */
+body[data-theme="aurora"]{--bg1:#022c22;--bg2:#115e59;--accent:#2dd4bf;--glass:rgba(4,32,34,.42);--orb1:rgba(45,212,191,.40);--orb2:rgba(167,139,250,.32)}
+body[data-theme="ocean"]{--bg1:#081f3d;--bg2:#0e7490;--accent:#38bdf8;--glass:rgba(6,24,48,.44);--orb1:rgba(56,189,248,.38);--orb2:rgba(129,140,248,.30)}
+body[data-theme="sunset"]{--bg1:#2e1065;--bg2:#9a3412;--accent:#fb923c;--glass:rgba(38,14,44,.42);--orb1:rgba(251,146,60,.40);--orb2:rgba(232,121,249,.30)}
+body[data-theme="graphite"]{--bg1:#0a0a0a;--bg2:#2e2e2e;--accent:#e5e5e5;--glass:rgba(18,18,18,.46);--orb1:rgba(255,255,255,.14);--orb2:rgba(255,255,255,.08)}
+/* phase colours override the theme in EVERY theme: whole screen green / red */
+body.state-workout{--bg1:#052e16;--bg2:#15803d;--accent:#ffffff;--orb1:rgba(0,0,0,0);--orb2:rgba(0,0,0,0)}
+body.state-rest{--bg1:#450a0a;--bg2:#b91c1c;--accent:#ffffff;--orb1:rgba(0,0,0,0);--orb2:rgba(0,0,0,0)}
+.orb{position:fixed;width:60vmax;height:60vmax;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none;z-index:-1;transition:opacity .6s ease}
+#orb1{background:radial-gradient(circle,var(--orb1),transparent 65%);top:-18vmax;left:-14vmax}
+#orb2{background:radial-gradient(circle,var(--orb2),transparent 65%);bottom:-20vmax;right:-16vmax}
+/* liquid glass */
+.glass{
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(22px) saturate(150%);
+  backdrop-filter:blur(22px) saturate(150%);
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:26px;
+  box-shadow:0 14px 44px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.20);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .glass{background:rgba(9,14,26,.90)} /* solid fallback where blur is unsupported */
+}
+main{width:100%;max-width:600px;margin:0 auto}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin-bottom:14px}
+h1{font-size:clamp(17px,4.6vw,24px);font-weight:700;margin:0;letter-spacing:.3px}
+.themes{display:flex;gap:8px}
+.themeDot{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0;transition:box-shadow .15s}
+.themeDot[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.28)}
+#dotAurora{background:linear-gradient(135deg,#2dd4bf,#a78bfa)}
+#dotOcean{background:linear-gradient(135deg,#38bdf8,#818cf8)}
+#dotSunset{background:linear-gradient(135deg,#fb923c,#e879f9)}
+#dotGraphite{background:linear-gradient(135deg,#737373,#262626)}
+/* stage + progress ring */
+.stage{padding:20px 16px 18px}
+#phaseLabel{font-size:clamp(26px,7.5vw,42px);font-weight:800;text-transform:uppercase;letter-spacing:3px;line-height:1.05}
+#ringWrap{position:relative;width:min(70vw,320px);margin:6px auto 0}
+#ringWrap svg{width:100%;height:auto;display:block;transform:rotate(-90deg)}
+.ringTrack{fill:none;stroke:rgba(255,255,255,.16);stroke-width:13}
+.ringFill{fill:none;stroke:#fff;stroke-width:13;stroke-linecap:round;stroke-dasharray:879.65;stroke-dashoffset:0;transition:stroke-dashoffset .12s linear}
+#ringCenter{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#countdown{font-size:clamp(78px,23vw,140px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+#beatPulse{width:15px;height:15px;border-radius:50%;background:var(--accent);opacity:.22;margin:9px auto 0}
+#beatPulse.beat{opacity:1;transform:scale(1.55);transition:none}
+#setLabel{font-size:clamp(18px,5.2vw,26px);font-weight:600;opacity:.95;margin-top:6px}
+#doneMessage .doneTitle{font-size:clamp(26px,7.5vw,40px);font-weight:800;line-height:1.15;margin-top:12px}
+#doneMessage #finalTime{font-size:clamp(20px,5.6vw,28px);font-weight:700;margin-top:8px;opacity:.95;font-variant-numeric:tabular-nums}
+.sessionRow{display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:9px 15px;margin-top:12px}
+.sessionLabel{font-size:12px;text-transform:uppercase;letter-spacing:2px;opacity:.8}
+#sessionTimer{font-size:clamp(22px,6vw,32px);font-weight:800;font-variant-numeric:tabular-nums}
+/* settings panel: phone = slide-up sheet, desktop = left column */
+#settingsPanel{
+  position:fixed;left:10px;right:10px;bottom:12px;
+  z-index:30;max-height:70vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+  padding:0 16px 16px;text-align:left;
+  transform:translateY(calc(100% - 48px));
+  transition:transform .32s cubic-bezier(.32,.72,.28,1);
+}
+body.sheet-open #settingsPanel{transform:translateY(0)}
+#settingsPanel::-webkit-scrollbar{display:none}
+#sheetHandle{
+  position:sticky;top:0;width:100%;margin:0 -16px 6px;padding:13px 16px 11px;
+  background:transparent;border:none;color:#fff;font:inherit;font-size:15px;font-weight:700;
+  letter-spacing:.6px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;
+}
+#sheetHandle .chev{transition:transform .3s;font-size:13px;opacity:.8}
+body.sheet-open #sheetHandle .chev{transform:rotate(180deg)}
+#sheetHandle::before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);width:42px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}
+.sectionTitle{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;opacity:.85;margin:14px 0 8px}
+.sectionTitle.sub{font-size:12px;margin-top:13px}
+.sectionTitle span{text-transform:none;letter-spacing:0;opacity:.75;font-weight:600}
+.segRow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.segRow.two{grid-template-columns:repeat(2,1fr)}
+.seg{
+  font-size:clamp(13px,3.6vw,15px);font-weight:700;padding:11px 2px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.10);color:#fff;
+  cursor:pointer;touch-action:manipulation;transition:background .15s,color .15s,opacity .2s;
+}
+.seg.selected{background:var(--accent);color:#08111f;border-color:var(--accent)}
+.seg:disabled,.chip:disabled{opacity:.35;cursor:default}
+.seg:active:not(:disabled){transform:scale(.96)}
+.chipGrid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chipGrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chip{font-size:clamp(14px,3.9vw,16px);font-weight:700;padding:10px 0;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.10);color:#fff;cursor:pointer;transition:background .15s,color .15s,opacity .2s;touch-action:manipulation}
+.chip.small{padding:8px 0;font-size:clamp(12px,3.4vw,14px)}
+.chip.selected{background:var(--accent);color:#08111f;border-color:var(--accent)}
+.chip:active:not(:disabled){transform:scale(.96)}
+.fieldRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+.fieldRow>span{font-size:clamp(15px,4.2vw,17px);font-weight:600}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{
+  width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.25);
+  background:rgba(255,255,255,.12);color:#fff;font-size:22px;font-weight:700;cursor:pointer;
+  touch-action:manipulation;line-height:1;
+}
+.stepper button:disabled{opacity:.35;cursor:default}
+.stepper button:active:not(:disabled){transform:scale(.94)}
+.stepper .val{min-width:86px;text-align:center;font-size:clamp(16px,4.4vw,19px);font-weight:800;font-variant-numeric:tabular-nums}
+.hint{font-size:13px;opacity:.8;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.divider{height:1px;background:rgba(255,255,255,.14);margin:16px 0 4px}
+/* toggles */
+.switchWrap{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:clamp(15px,4.2vw,17px);font-weight:700;cursor:pointer;margin:6px 0}
+.switch{position:relative;width:56px;height:31px;flex:none;display:inline-block}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch .track{position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);transition:background .2s}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:23px;height:23px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.switch input:checked~.track{background:var(--accent)}
+.switch input:checked~.track::after{transform:translateX(25px)}
+#previewBtn{width:100%;margin-top:10px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+#previewBtn.on{background:var(--accent);color:#08111f;border-color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent);height:30px;margin-top:2px}
+/* main controls */
+#controls{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:14px}
+.btn{border:none;cursor:pointer;touch-action:manipulation;transition:transform .05s ease,opacity .2s ease}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:default}
+#startBtn{grid-column:1/-1;font-size:clamp(23px,6.2vw,29px);padding:17px;border-radius:20px;background:var(--accent);color:#08111f;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.35)}
+.subBtn{font-size:clamp(16px,4.4vw,20px);font-weight:700;padding:14px 0;border-radius:16px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.subBtn.off{opacity:.4}
+.subBtn.off::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:2px;background:#fff;transform:rotate(-24deg);border-radius:2px}
+.subBtn{position:relative}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* live bar: style, volume + tempo within reach during a session */
+#liveBar{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;
+  flex-direction:column;align-items:stretch;gap:7px;
+  padding:9px 12px 10px;
+  background:rgba(10,14,22,.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border-top:1px solid rgba(255,255,255,.14);
+}
+body.session-active #liveBar{display:flex}
+#liveStyles{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+#liveStyles .chip{padding:8px 0;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#liveRow{display:flex;align-items:center;gap:10px}
+#liveRow input[type=range]{width:90px;flex:none;height:26px}
+#liveBpm{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;flex:1}
+#liveBpm .chip{padding:8px 0;font-size:13px}
+body.session-active{padding-bottom:110px}
+body.session-active #settingsPanel{transform:translateY(115%)} /* settings fully hidden while a session is in progress (phone) */
+/* during a session the timer must fill the screen above the live bar */
+body.session-active #startBtn{display:none}
+body.session-active #controls{grid-template-columns:repeat(4,1fr)}
+body.session-active .stage{padding:12px 14px}
+body.session-active #ringWrap{width:min(70vw,320px,46vh)}
+body.session-active #controls{margin-top:10px}
+/* desktop / landscape tablet: settings left, timer right */
+@media (min-width:900px){
+  body{padding-bottom:20px}
+  main{max-width:1040px;display:grid;grid-template-columns:minmax(300px,390px) 1fr;grid-template-areas:"head head" "panel stage";gap:16px;align-items:start}
+  .head{grid-area:head;margin-bottom:0}
+  .timerCol{grid-area:stage}
+  #settingsPanel{
+    grid-area:panel;position:sticky;top:14px;bottom:auto;max-height:calc(100vh - 40px);
+    transform:none!important;margin:0;padding:0 16px 16px;
+  }
+  #sheetHandle{position:static;margin:0 0 2px;padding:14px 0 10px}
+  #sheetHandle::before{display:none}
+  body.sheet-open #settingsPanel{transform:none}
+  body:not(.sheet-open) #settingsPanel{max-height:none;overflow:hidden;padding-bottom:0}
+  body:not(.sheet-open) #settingsPanel .settingsBody{display:none}
+  /* during a session the settings panel is hidden entirely; the timer fills the screen */
+  body.session-active main{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "stage";gap:14px}
+  body.session-active #settingsPanel{display:none}
+  body.session-active{padding-bottom:110px}
+  body.session-active #liveBar{display:flex;align-items:center;gap:14px;flex-direction:row;padding:10px 16px}
+  body.session-active #liveStyles{flex:1;max-width:620px}
+  body.session-active #liveRow{flex:1}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+</style>
+</head>
+<body data-theme="aurora" class="state-idle">
+<div class="orb" id="orb1"></div>
+<div class="orb" id="orb2"></div>
+<main>
+  <header class="glass head">
+    <h1>Jump Rope Interval Timer</h1>
+    <div class="themes" role="group" aria-label="Colour theme">
+      <button class="themeDot" id="dotAurora" data-theme="aurora" aria-label="Aurora theme" aria-pressed="true"></button>
+      <button class="themeDot" id="dotOcean" data-theme="ocean" aria-label="Ocean theme" aria-pressed="false"></button>
+      <button class="themeDot" id="dotSunset" data-theme="sunset" aria-label="Sunset theme" aria-pressed="false"></button>
+      <button class="themeDot" id="dotGraphite" data-theme="graphite" aria-label="Graphite theme" aria-pressed="false"></button>
+    </div>
+  </header>
+
+  <div class="timerCol">
+    <section class="glass stage">
+      <div id="phaseLabel" aria-live="polite">Ready</div>
+      <div id="ringWrap">
+        <svg viewBox="0 0 320 320" aria-hidden="true">
+          <circle class="ringTrack" cx="160" cy="160" r="140"></circle>
+          <circle class="ringFill" id="ringFill" cx="160" cy="160" r="140"></circle>
+        </svg>
+        <div id="ringCenter"><div id="countdown" role="timer">60</div></div>
+      </div>
+      <div id="beatPulse" aria-hidden="true"></div>
+      <div id="setLabel">Set 1 of 3</div>
+      <div id="doneMessage" hidden>
+        <div class="doneTitle">🎉 Workout complete</div>
+        <div id="finalTime">Total time 00:00</div>
+      </div>
+      <div class="sessionRow">
+        <span class="sessionLabel">Session time</span>
+        <span id="sessionTimer">00:00</span>
+      </div>
+    </section>
+
+    <section id="controls">
+      <button id="startBtn" class="btn" type="button">Start</button>
+      <button id="pauseBtn" class="btn subBtn" type="button" disabled>Pause</button>
+      <button id="resetBtn" class="btn subBtn" type="button" disabled>Reset</button>
+      <button id="muteBtn" class="btn subBtn" type="button" aria-label="Mute">🔊</button>
+      <button id="musicBtn" class="btn subBtn off" type="button" aria-label="Music" aria-pressed="false" title="Music on/off">🎵</button>
+    </section>
+  </div>
+
+  <section id="settingsPanel" class="glass" aria-label="Workout settings">
+    <button id="sheetHandle" type="button" aria-expanded="false">Workout settings <span class="chev">▾</span></button>
+    <div class="settingsBody" id="settingsBody">
+      <div class="sectionTitle">Intervals</div>
+      <div class="segRow" id="presetRow" aria-label="Quick presets"></div>
+      <div class="fieldRow">
+        <span>Workout</span>
+        <div class="stepper">
+          <button type="button" id="workDown" aria-label="Decrease workout time">−</button>
+          <div class="val" id="workVal">60 s</div>
+          <button type="button" id="workUp" aria-label="Increase workout time">+</button>
+        </div>
+      </div>
+      <div class="fieldRow">
+        <span>Rest <span id="restNote" style="opacity:.7;font-weight:600"></span></span>
+        <div class="stepper">
+          <button type="button" id="restDown" aria-label="Decrease rest time">−</button>
+          <div class="val" id="restVal">30 s</div>
+          <button type="button" id="restUp" aria-label="Increase rest time">+</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="sectionTitle">Workout mode</div>
+      <div class="segRow two" id="modeSeg" role="group" aria-label="Workout mode">
+        <button type="button" class="seg selected" data-m="sets">By sets</button>
+        <button type="button" class="seg" data-m="time">By total time</button>
+      </div>
+      <div id="setsControl">
+        <div class="fieldRow">
+          <span>Sets</span>
+          <div class="stepper">
+            <button type="button" id="setsDown" aria-label="Fewer sets">−</button>
+            <div class="val" id="setsVal">3</div>
+            <button type="button" id="setsUp" aria-label="More sets">+</button>
+          </div>
+        </div>
+        <div class="hint" id="plannedSets"></div>
+      </div>
+      <div id="timeControl" hidden>
+        <div class="sectionTitle">Total time, minutes</div>
+        <div class="chipGrid4" id="timeGrid" aria-label="Choose total time in minutes"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="sectionTitle">Workout music</div>
+      <label class="switchWrap">Music on
+        <span class="switch"><input type="checkbox" id="musicSwitch"><span class="track"></span></span>
+      </label>
+      <div class="sectionTitle sub">Style</div>
+      <div class="segRow" id="styleRow" style="grid-template-columns:repeat(3,1fr);gap:6px" aria-label="Music style"></div>
+      <div class="sectionTitle sub">Tempo (BPM) <span id="bpmHint"></span></div>
+      <div class="chipGrid3" id="bpmGrid" aria-label="Beats per minute"></div>
+      <button id="previewBtn" type="button">▶ Preview style</button>
+      <div class="sectionTitle sub">Music volume</div>
+      <input type="range" id="musicVolume" min="0" max="100" value="70" aria-label="Music volume">
+    </div>
+  </section>
+</main>
+
+<div id="liveBar" aria-label="Quick music controls">
+  <div id="liveStyles" role="group" aria-label="Music style"></div>
+  <div id="liveRow">
+    <input type="range" id="liveVolume" min="0" max="100" value="70" aria-label="Music volume">
+    <div id="liveBpm" aria-label="Tempo"></div>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+  /*__LOGIC_START__*/
+  var WORKOUT_MS = 60000;   // default 60 s workout
+  var REST_MS    = 30000;   // default 30 s rest
+  var MAX_SETS   = 20;
+  var MS_PER_MIN = 60000;
+  var TIME_OPTIONS_MIN = [5, 10, 15, 20, 30, 45, 60];
+  var MIN_WORKOUT_MS = 10000, MAX_WORKOUT_MS = 600000;   // 10 s .. 10 min
+  var MIN_REST_MS = 0,        MAX_REST_MS = 300000;      // 0 .. 5 min (0 = skip rest)
+  var STEP_MS = 5000;                                     // 5-second steps
+  var PRESETS = [[60000,30000],[45000,15000],[30000,30000],[20000,10000]];
+
+  function z16(){ var a=[],i; for(i=0;i<16;i++) a.push(0); return a; }
+  function bass8(f){ var a=z16(),i; for(i=0;i<16;i+=2) a[i]=f; return a; }
+
+  /* ---------------- music styles: original patterns, 16th-note grid -------
+     Per-bar strings of 16 chars. kick: x | sn: x=clap s=snare g=ghost |
+     hat: c=closed o=open | clk: x=X(accent). bass: 16 Hz values (0=rest).
+     Each style loops `bars` bars via `arr`; patterns include variations.  */
+  var STYLES = {
+    techno: { label:"Techno", bpm:130, bars:16, bassVoice:"saw",
+      arr:["A","A","A","A","B","B","B","B","A","A","A","A","B","B","B","F"],
+      pats:{
+        A:{ kick:"x...x...x...x...", sn:"....x.......x...", hat:"..c...c...c...c.", bass:[110,0,110,0,110,0,110,0,110,0,110,0,110,0,110,0] },
+        B:{ kick:"x...x...x...x...", sn:"....x.......x...", hat:"..c...c...c...co", bass:[110,0,110,0,110,0,130.81,0,110,0,110,0,98,0,98,0] },
+        F:{ kick:"x...x...x...x...", sn:"............xxxx", hat:"cccccccccccccccc", bass:[110,0,110,0,110,0,110,0,110,0,130.81,0,130.81,0,146.83,0] }
+      } },
+    house: { label:"House", bpm:120, bars:8, bassVoice:"saw",
+      arr:["A","B","A","B","A","B","A","F"],
+      pats:{
+        A:{ kick:"x...x...x...x...", sn:"....x.......x...", hat:"..o...o...o...o.", bass:[0,0,87.31,0,0,0,87.31,0,0,0,98,0,0,0,98,0] },
+        B:{ kick:"x...x...x...x...", sn:"....x.......x...", hat:"..c...c...c...c.", bass:[0,0,110,0,0,0,110,0,0,0,130.81,0,0,0,98,0] },
+        F:{ kick:"x...x...x...x...", sn:"............xxxx", hat:"..o...o...o...oo", bass:[0,0,110,0,0,0,110,0,0,0,87.31,0,0,0,98,0] }
+      } },
+    electro: { label:"Electro Breakbeat", bpm:160, bars:8, bassVoice:"saw",
+      arr:["A","A","B","A","A","B","A","F"],
+      pats:{
+        A:{ kick:"x.....x...x.....", sn:"....x..g....x...", hat:"c.c.c.c.c.c.c.co", bass:[110,0,0,110,0,0,130.81,0,146.83,0,0,110,0,0,98,0] },
+        B:{ kick:"x.....x...x..x..", sn:"....x..g....x...", hat:"c.c.c.c.c.c.c.co", bass:[110,0,0,110,0,0,98,0,87.31,0,0,110,0,0,130.81,0] },
+        F:{ kick:"x.....x...x.....", sn:"............ssss", hat:"cccccccccccccccc", bass:[110,0,0,110,0,0,130.81,0,146.83,0,0,164.81,0,0,146.83,0] }
+      } },
+    hiphop: { label:"Hip Hop", bpm:100, bars:8, bassVoice:"sub",
+      arr:["A","A","B","A","A","B","A","F"],
+      pats:{
+        A:{ kick:"x......x.x......", sn:"....s.......s...", hat:"c.c.c.c.c.c.c.co", bass:[55,0,0,0,0,0,0,55,0,49,0,0,0,0,0,0] },
+        B:{ kick:"x......x.x...x..", sn:"....s.......s...", hat:"c.c.c.c.c.c.c.co", bass:[55,0,0,0,0,0,0,49,0,55,0,0,0,0,65.41,0] },
+        F:{ kick:"x......x.x......", sn:"............ssss", hat:"cccccccccccccccc", bass:[55,0,0,0,0,0,0,55,0,49,0,0,49,0,65.41,0] }
+      } },
+    dnb: { label:"Drum and Bass", bpm:175, bars:8, bassVoice:"saw",
+      arr:["A","A","B","A","A","B","A","F"],
+      pats:{
+        A:{ kick:"x.........x.....", sn:"....s.......s...", hat:"c.c.c.c.c.c.c.co", bass:[110,0,110,0,98,0,98,0,87.31,0,87.31,0,98,0,98,0] },
+        B:{ kick:"x.........x.x...", sn:"....s.......s...", hat:"c.c.c.c.c.c.c.oo", bass:[110,0,110,0,98,0,98,0,73.42,0,73.42,0,87.31,0,98,0] },
+        F:{ kick:"x.........x.....", sn:"............ssss", hat:"cccccccccccccccc", bass:[110,0,110,0,98,0,98,0,87.31,0,87.31,0,110,0,123.47,0] }
+      } },
+    click: { label:"Simple Click", bpm:120, bars:8, bassVoice:"none",
+      arr:["A","A","A","A","B","B","B","B"],
+      pats:{
+        A:{ kick:"", sn:"", hat:"", clk:"X...x...x...x...", bass:z16() },
+        B:{ kick:"", sn:"", hat:"", clk:"x...x...X...x...", bass:z16() }
+      } }
+  };
+
+  // "By number of sets": N workouts + (N-1) rests (skipped entirely at 0 s).
+  function computeTotalSets(workoutMs, restMs, numSets){
+    return numSets * workoutMs + Math.max(0, numSets - 1) * restMs;
+  }
+  // "By total time": session ends exactly at the chosen number of minutes.
+  function computeTotalTime(minutes){
+    return minutes * MS_PER_MIN;
+  }
+
+  /* Pure phase derivation. No clock, no DOM: the caller passes ONE
+     timestamp-based elapsed value and every display is derived from the
+     result inside a single tick. phaseStart/phaseDur are whole-second
+     aligned (all inputs are 5-second steps), which is what keeps the
+     floor-based session clock and the ceil-based countdown flipping on
+     the same tick. */
+  function deriveState(elapsed, workoutMs, restMs, numSets){
+    var remaining = elapsed;
+    var base = 0;                        // absolute start of the current set
+    for(var s=1; s<=numSets; s++){
+      if(remaining < workoutMs){
+        return { phase:"workout", set:s, remaining:workoutMs-remaining,
+                 phaseStart:base, phaseDur:workoutMs, done:false };
+      }
+      remaining -= workoutMs;
+      if(s < numSets && restMs > 0){
+        if(remaining < restMs){
+          return { phase:"rest", set:s, remaining:restMs-remaining,
+                   phaseStart:base+workoutMs, phaseDur:restMs, done:false };
+        }
+        remaining -= restMs;
+      }
+      base += workoutMs + restMs;
+    }
+    return { phase:"done", set:numSets, remaining:0, phaseStart:elapsed, phaseDur:0, done:true };
+  }
+
+  // Time mode: repeat workout/rest until totalMs, truncating the final
+  // phase so the session ends exactly at totalMs.
+  function deriveStateTime(elapsed, workoutMs, restMs, totalMs){
+    if(elapsed >= totalMs){
+      return { phase:"done", set:0, remaining:0, phaseStart:elapsed, phaseDur:0, done:true };
+    }
+    var CYCLE = workoutMs + restMs;               // restMs may be 0
+    var cycle = Math.floor(elapsed / CYCLE);
+    var within = elapsed - cycle * CYCLE;
+    var isWorkout = within < workoutMs;
+    var phaseStart = cycle * CYCLE + (isWorkout ? 0 : workoutMs);
+    var phaseEnd = Math.min(phaseStart + (isWorkout ? workoutMs : restMs), totalMs);
+    return { phase: isWorkout ? "workout" : "rest", set: cycle + 1,
+             remaining: phaseEnd - elapsed,
+             phaseStart: phaseStart, phaseDur: phaseEnd - phaseStart, done:false };
+  }
+
+  // Phase enumeration — verifies workout time + rest time === session time.
+  function enumeratePhasesSets(workoutMs, restMs, numSets){
+    var phases = [], t = 0;
+    for(var s=1; s<=numSets; s++){
+      phases.push({ phase:"workout", start:t, dur:workoutMs }); t += workoutMs;
+      if(s < numSets && restMs > 0){ phases.push({ phase:"rest", start:t, dur:restMs }); t += restMs; }
+    }
+    return phases;
+  }
+  function enumeratePhasesTime(workoutMs, restMs, totalMs){
+    var phases = [], t = 0, isWorkout = true;
+    var CYCLE = workoutMs + restMs;
+    while(t < totalMs){
+      var nominal = isWorkout ? workoutMs : restMs;
+      if(nominal <= 0){ isWorkout = !isWorkout; continue; }   // safety, unreachable
+      var dur = Math.min(nominal, totalMs - t);               // truncate the last phase
+      phases.push({ phase: isWorkout ? "workout" : "rest", start:t, dur:dur });
+      t += dur;
+      if(isWorkout && restMs === 0){ /* cycle === workout, stay workout */ }
+      else isWorkout = !isWorkout;
+      if(restMs === 0) isWorkout = true;
+    }
+    return phases;
+  }
+
+  // Whole seconds via Math.floor for the session clock; the countdown uses
+  // ceil(remaining), the same basis. (The old desync came from rounding the
+  // session timer to the NEAREST second while the countdown ceiling-ed.)
+  function formatTime(ms){
+    var totalSec = Math.max(0, Math.floor(ms/1000));
+    var h = Math.floor(totalSec/3600);
+    var m = Math.floor((totalSec%3600)/60);
+    var s = totalSec%60;
+    var mm = (m<10?"0":"")+m;
+    var ss = (s<10?"0":"")+s;
+    return h>0 ? h+":"+mm+":"+ss : mm+":"+ss;
+  }
+  /*__LOGIC_END__*/
+
+  // Test hook: #fast in the URL compresses time ~50x for end-to-end tests.
+  // Normal use is unaffected (no hash).
+  if(typeof location!=="undefined" && location && location.hash.indexOf("fast")!==-1){
+    WORKOUT_MS=1200; REST_MS=600; MS_PER_MIN=1200;
+  }
+    /* ---------------- audio graph ---------------- */
+  var audioCtx=null, masterOut=null, musicBus=null, duckGain=null, sfxBus=null;
+  var noiseBuf=null, muted=false, musicVol=0.7;
+
+  function ensureAudio(){
+    try{
+      if(!audioCtx){
+        var AC=window.AudioContext||window.webkitAudioContext;
+        if(!AC) return;
+        audioCtx=new AC();
+        masterOut=audioCtx.createGain(); masterOut.gain.value=1; masterOut.connect(audioCtx.destination);
+        duckGain=audioCtx.createGain(); duckGain.gain.value=1; duckGain.connect(masterOut);
+        musicBus=audioCtx.createGain(); musicBus.gain.value=musicVol; musicBus.connect(duckGain);
+        sfxBus=audioCtx.createGain(); sfxBus.gain.value=1; sfxBus.connect(masterOut);
+        var len=Math.floor(audioCtx.sampleRate*0.5);
+        noiseBuf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+        var d=noiseBuf.getChannelData(0);
+        for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+      }
+      if(audioCtx.state==="suspended") audioCtx.resume();
+    }catch(e){}
+  }
+  function env(g,t,peak,dec){
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(peak,t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dec);
+  }
+  function noiseSrc(t,dur){
+    var s=audioCtx.createBufferSource(); s.buffer=noiseBuf;
+    s.start(t,Math.random()*0.3); s.stop(t+dur+0.05);
+    return s;
+  }
+
+  /* ---------------- voices (all original, synthesised live) -------------- */
+  function vKick(t){                       // prominent four-on-the-floor kick
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type="sine";
+    o.frequency.setValueAtTime(160,t);
+    o.frequency.exponentialRampToValueAtTime(44,t+0.09);
+    env(g,t,1.0,0.26);
+    o.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t+0.3);
+    var o2=audioCtx.createOscillator(), g2=audioCtx.createGain();   // attack transient
+    o2.type="square"; o2.frequency.setValueAtTime(900,t);
+    env(g2,t,0.22,0.02);
+    o2.connect(g2); g2.connect(musicBus);
+    o2.start(t); o2.stop(t+0.03);
+  }
+  function vClap(t){
+    for(var i=0;i<3;i++){
+      var f=audioCtx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=1600; f.Q.value=1.2;
+      var g=audioCtx.createGain();
+      var tt=t+i*0.011;
+      env(g,tt,0.5-i*0.08,0.09);
+      var s=noiseSrc(tt,0.12);
+      s.connect(f); f.connect(g); g.connect(musicBus);
+    }
+    var f2=audioCtx.createBiquadFilter(); f2.type="bandpass"; f2.frequency.value=1500; f2.Q.value=0.9;
+    var g2=audioCtx.createGain(); env(g2,t+0.033,0.35,0.16);
+    var s2=noiseSrc(t+0.033,0.25);
+    s2.connect(f2); f2.connect(g2); g2.connect(musicBus);
+  }
+  function vSnare(t,ghost){
+    var f=audioCtx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=1900; f.Q.value=0.8;
+    var g=audioCtx.createGain(); env(g,t,ghost?0.14:0.42,ghost?0.05:0.13);
+    var s=noiseSrc(t,0.16);
+    s.connect(f); f.connect(g); g.connect(musicBus);
+    var o=audioCtx.createOscillator(), g2=audioCtx.createGain();     // body tone
+    o.type="triangle"; o.frequency.setValueAtTime(210,t);
+    o.frequency.exponentialRampToValueAtTime(150,t+0.08);
+    env(g2,t,ghost?0.08:0.25,0.09);
+    o.connect(g2); g2.connect(musicBus);
+    o.start(t); o.stop(t+0.12);
+  }
+  function vHat(t,open){
+    var f=audioCtx.createBiquadFilter(); f.type="highpass"; f.frequency.value=7500;
+    var g=audioCtx.createGain(); env(g,t,open?0.28:0.2,open?0.24:0.045);
+    var s=noiseSrc(t,open?0.26:0.06);
+    s.connect(f); f.connect(g); g.connect(musicBus);
+  }
+  function vBassSaw(t,freq){               // fixed pitch per note: BPM never changes pitch
+    var o=audioCtx.createOscillator(), f=audioCtx.createBiquadFilter(), g=audioCtx.createGain();
+    o.type="sawtooth"; o.frequency.value=freq;
+    f.type="lowpass"; f.Q.value=6;
+    f.frequency.setValueAtTime(900,t);
+    f.frequency.exponentialRampToValueAtTime(160,t+0.14);
+    env(g,t,0.4,0.16);
+    o.connect(f); f.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t+0.2);
+  }
+  function vBassSub(t,freq){
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type="sine"; o.frequency.value=freq;
+    env(g,t,0.55,0.3);
+    o.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t+0.35);
+  }
+  function vClick(t,accent){
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type="sine"; o.frequency.value=accent?2400:1800;
+    env(g,t,accent?0.5:0.32,0.045);
+    o.connect(g); g.connect(musicBus);
+    o.start(t); o.stop(t+0.06);
+  }
+
+  /* ---------------- step scheduler ----------------
+     All sound times are quantised to audioCtx.currentTime (audio clock);
+     the pumps below only decide WHEN to schedule, never the beat times,
+     so the tempo cannot drift. One step = one 16th note. */
+  function scheduleStepAt(styleName, step, t){
+    if(muted) return;
+    var st=STYLES[styleName];
+    var bar=Math.floor(step/16)%st.bars;
+    var pat=st.pats[st.arr[bar]];
+    var i=step%16;
+    if(pat.kick && pat.kick.charAt(i)==="x") vKick(t);
+    var s=pat.sn ? pat.sn.charAt(i) : ".";
+    if(s==="x") vClap(t); else if(s==="s") vSnare(t,false); else if(s==="g") vSnare(t,true);
+    var h=pat.hat ? pat.hat.charAt(i) : ".";
+    if(h==="c") vHat(t,false); else if(h==="o") vHat(t,true);
+    if(st.bassVoice!=="none" && pat.bass && pat.bass[i]>0){
+      if(st.bassVoice==="sub") vBassSub(t,pat.bass[i]); else vBassSaw(t,pat.bass[i]);
+    }
+    if(pat.clk && pat.clk.charAt(i)!==".") vClick(t,pat.clk.charAt(i)==="X");
+  }
+
+  /* ---------------- music + preview state ---------------- */
+  var music={on:false,playing:false,bpm:120,style:"techno",nextStep:0,step:0};
+  var preview={playing:false,bpm:120,style:"techno",nextStep:0,step:0};
+  var previewTimer=null;
+  var pulseQueue=[], pulseTO=null;
+
+  function pumpState(s){                    // shared by music & preview
+    if(!audioCtx||!s.playing) return;
+    var horizon=audioCtx.currentTime+(document.hidden?2.5:0.3);  // longer lookahead survives background throttling
+    var stepDur=60/s.bpm/4;
+    while(s.nextStep<horizon){
+      scheduleStepAt(s.style, s.step, s.nextStep);
+      if(s===music && s.step%4===0) pulseQueue.push({t:s.nextStep});
+      s.nextStep+=stepDur;
+      s.step++;
+    }
+  }
+  function drainPulses(){
+    if(!audioCtx) return;
+    var now=audioCtx.currentTime;
+    while(pulseQueue.length&&pulseQueue[0].t<=now+0.015){
+      pulseQueue.shift();
+      triggerPulse();
+    }
+  }
+  function triggerPulse(){
+    if(!pulseEl) return;
+    pulseEl.classList.remove("beat");
+    void pulseEl.offsetWidth;
+    pulseEl.classList.add("beat");
+    clearTimeout(pulseTO);
+    pulseTO=setTimeout(function(){ pulseEl.classList.remove("beat"); },120);
+  }
+  function rampMusicBus(to,when){
+    try{
+      var t=audioCtx.currentTime;
+      musicBus.gain.cancelScheduledValues(t);
+      musicBus.gain.setValueAtTime(musicBus.gain.value,t);
+      musicBus.gain.linearRampToValueAtTime(to,t+when);
+    }catch(e){}
+  }
+  function startMusic(){                    // always restarts from beat 1
+    if(!music.on) return;
+    stopPreview(true);
+    ensureAudio();
+    if(!audioCtx) return;
+    music.playing=true; music.step=0;
+    music.nextStep=audioCtx.currentTime+0.08;
+    pulseQueue.length=0;
+    rampMusicBus(musicVol,0.06);
+  }
+  function stopMusic(){
+    pulseQueue.length=0;
+    if(!audioCtx||!music.playing){ music.playing=false; return; }
+    music.playing=false;
+    rampMusicBus(0,0.05);
+  }
+  function startPreview(){
+    ensureAudio();
+    if(!audioCtx) return;
+    stopMusic();
+    preview.playing=true; preview.step=0;
+    preview.nextStep=audioCtx.currentTime+0.08;
+    preview.style=music.style; preview.bpm=music.bpm;
+    rampMusicBus(musicVol,0.06);
+    if(!previewTimer) previewTimer=setInterval(function(){
+      pumpState(preview);
+      if(document.hidden) stopPreview(true);   // don't keep playing in a background tab
+    },50);
+    previewBtn.textContent="■ Stop preview";
+    previewBtn.classList.add("on");
+  }
+  function stopPreview(silent){
+    if(previewTimer){ clearInterval(previewTimer); previewTimer=null; }
+    if(preview.playing){
+      preview.playing=false;
+      if(!silent) rampMusicBus(0,0.05);
+    }
+    if(previewBtn){
+      previewBtn.textContent="▶ Preview style";
+      previewBtn.classList.remove("on");
+    }
+  }
+  function previewActive(){ return !!preview.playing; }
+  /* ---------------- sound cues (beeps), pre-scheduled on the audio clock - */
+  var cueNodes=[], cueKeys={};
+  function cancelCues(){
+    if(!audioCtx) return;
+    var t=audioCtx.currentTime;
+    for(var i=0;i<cueNodes.length;i++){ try{ cueNodes[i].stop(t); }catch(e){} }
+    cueNodes.length=0; cueKeys={};
+    try{ duckGain.gain.cancelScheduledValues(t); duckGain.gain.setValueAtTime(1,t); }catch(e){}
+  }
+  function addOsc(type,freq,t,dur,peak,dest){
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(peak,t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(dest);
+    o.start(t); o.stop(t+dur+0.05);
+    cueNodes.push(o);
+  }
+  function duckAt(t){                             // music briefly ducks under each beep
+    try{
+      duckGain.gain.setValueAtTime(1,t);
+      duckGain.gain.linearRampToValueAtTime(0.3,t+0.02);
+      duckGain.gain.setValueAtTime(0.3,t+0.16);
+      duckGain.gain.linearRampToValueAtTime(1,t+0.42);
+    }catch(e){}
+  }
+  function cueAt(dateMs){ return audioCtx.currentTime+Math.max(0,(dateMs-Date.now())/1000); }
+  function cueTick(dateMs){                       // last-3-seconds beep: bright triangle blip
+    if(muted||!audioCtx) return;
+    var at=cueAt(dateMs);
+    addOsc("triangle",1760,at,0.09,0.35,sfxBus);
+    duckAt(at);
+  }
+  function cueChange(dateMs){                     // phase-change cue: rising double blip
+    if(muted||!audioCtx) return;
+    var at=cueAt(dateMs);
+    addOsc("triangle",1318.5,at,0.09,0.35,sfxBus);
+    addOsc("triangle",1760,at+0.12,0.11,0.35,sfxBus);
+    duckAt(at);
+  }
+  function playDoneFanfare(){
+    if(muted||!audioCtx) return;
+    var t=audioCtx.currentTime+0.02;
+    var fs=[523.25,659.25,783.99,1046.5];
+    for(var i=0;i<fs.length;i++) addOsc("triangle",fs[i],t+i*0.14,0.16,0.4,sfxBus);
+  }
+
+  /* ---------------- wake lock ---------------- */
+  var wakeLock=null;
+  function acquireWakeLock(){
+    if(navigator.wakeLock){
+      navigator.wakeLock.request("screen").then(function(wl){
+        wakeLock=wl;
+        wl.addEventListener("release",function(){ wakeLock=null; });
+      }).catch(function(){});
+    }
+  }
+  function releaseWakeLock(){
+    if(wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock=null; }
+  }
+
+  /* ---------------- DOM refs ---------------- */
+  function $(id){ return document.getElementById(id); }
+  var phaseLabelEl=$("phaseLabel"), setLabelEl=$("setLabel"), countdownEl=$("countdown"),
+      ringWrapEl=$("ringWrap"), ringFillEl=$("ringFill"), pulseEl=$("beatPulse"),
+      doneMessageEl=$("doneMessage"), finalTimeEl=$("finalTime"),
+      sessionTimerEl=$("sessionTimer"),
+      settingsPanelEl=$("settingsPanel"), sheetHandleEl=$("sheetHandle"),
+      presetRowEl=$("presetRow"), modeSegEl=$("modeSeg"),
+      workValEl=$("workVal"), restValEl=$("restVal"), restNoteEl=$("restNote"),
+      workDownEl=$("workDown"), workUpEl=$("workUp"),
+      restDownEl=$("restDown"), restUpEl=$("restUp"),
+      setsValEl=$("setsVal"), setsDownEl=$("setsDown"), setsUpEl=$("setsUp"),
+      setsControlEl=$("setsControl"), timeControlEl=$("timeControl"),
+      timeGridEl=$("timeGrid"), plannedSetsEl=$("plannedSets"),
+      musicSwitchEl=$("musicSwitch"), styleRowEl=$("styleRow"),
+      liveStylesEl=$("liveStyles"),
+      bpmGridEl=$("bpmGrid"), bpmHintEl=$("bpmHint"),
+      previewBtn=$("previewBtn"), volumeEl=$("musicVolume"),
+      liveVolumeEl=$("liveVolume"), liveBpmEl=$("liveBpm"),
+      startBtn=$("startBtn"), pauseBtn=$("pauseBtn"), resetBtn=$("resetBtn"), muteBtn=$("muteBtn"),
+      musicBtnEl=$("musicBtn");
+  var themeDots=document.querySelectorAll(".themeDot");
+  var RING_C=2*Math.PI*140;
+
+  /* ---------------- timer state ---------------- */
+  var mode="sets";
+  var numSets=3, totalMinutes=5;
+  var workoutMs=WORKOUT_MS, restMs=REST_MS;
+  var totalDuration=computeTotalSets(workoutMs,restMs,numSets);
+  var status="idle";            // idle | running | paused | done
+  var frozenElapsed=0;          // accumulated ms while previously running
+  var lastResumeTs=0;           // Date.now() of last start/resume
+  var prevPhaseKey=null, resyncCues=false, curPhase=null;
+  var intervalId=null;
+  var presetBtns=[], styleBtns=[], modeBtns=[], timeChips=[], bpmChips=[];
+    /* ---------------- settings UI builders ---------------- */
+  function addChip(grid,value,label,cls,onPick,store){
+    var b=document.createElement("button");
+    b.type="button"; b.className="chip"+(cls?" "+cls:"");
+    b.textContent=label;
+    b.addEventListener("click",function(){ onPick(value); });
+    grid.appendChild(b);
+    if(store) store.push(b);
+    return b;
+  }
+  function markSelected(list,pred){
+    for(var i=0;i<list.length;i++) list[i].classList.toggle("selected",pred(list[i]));
+  }
+  function fmtDur(ms){
+    if(ms===0) return "0 s";
+    if(ms<60000) return (ms/1000)+" s";
+    var m=Math.floor(ms/60000), s=Math.round((ms%60000)/1000);
+    return m+":"+(s<10?"0":"")+s;
+  }
+  function buildPresets(){
+    for(var i=0;i<PRESETS.length;i++){
+      (function(p,idx){
+        var b=addChip(presetRowEl,p,fmtDur(p[0])+" / "+fmtDur(p[1]),null,pickPreset,presetBtns);
+        b.dataset.preset=String(idx);
+      })(PRESETS[i],i);
+    }
+  }
+  function buildTimeChips(){
+    for(var i=0;i<TIME_OPTIONS_MIN.length;i++){
+      (function(min){ addChip(timeGridEl,min,String(min),null,selectMinutes,timeChips); })(TIME_OPTIONS_MIN[i]);
+    }
+  }
+  function buildBpmChips(){
+    var bpms=[100,120,130,140,160,175];
+    for(var i=0;i<bpms.length;i++){
+      (function(v){
+        addChip(bpmGridEl,v,String(v),null,selectBpm,bpmChips);
+        addChip(liveBpmEl,v,String(v),"small",selectBpm,bpmChips);
+      })(bpms[i]);
+    }
+  }
+  function buildStyleChips(){
+    var keys=["techno","house","electro","hiphop","dnb","click"];
+    var short={techno:"Techno",house:"House",electro:"Electro",hiphop:"Hip Hop",dnb:"D&B",click:"Click"};
+    for(var i=0;i<keys.length;i++){
+      (function(k){
+        var b=addChip(styleRowEl,k,STYLES[k].label,"small",selectStyle,styleBtns);
+        b.dataset.style=k;
+        var lb=addChip(liveStylesEl,k,short[k],"small",selectStyle,styleBtns);  // live-bar twin, same selection sync
+        lb.dataset.style=k;
+        lb.title=STYLES[k].label;
+      })(keys[i]);
+    }
+  }
+
+  /* ---------------- plan + interval selection ---------------- */
+  function refreshPlan(){
+    totalDuration=(mode==="sets")?computeTotalSets(workoutMs,restMs,numSets)
+                                 :computeTotalTime(totalMinutes);
+    plannedSetsEl.textContent="Estimated total "+formatTime(computeTotalSets(workoutMs,restMs,numSets))+
+      " · "+numSets+" × "+fmtDur(workoutMs)+" + "+(restMs>0?(numSets-1)+" × "+fmtDur(restMs):"no rest");
+  }
+  function renderIntervalUI(){
+    workValEl.textContent=fmtDur(workoutMs);
+    restValEl.textContent=fmtDur(restMs);
+    restNoteEl.textContent=(restMs===0)?"— rest skipped":"";
+    setsValEl.textContent=String(numSets);
+    markSelected(presetBtns,function(c){
+      var p=PRESETS[Number(c.dataset.preset)];
+      return !!p && p[0]===workoutMs && p[1]===restMs;
+    });
+    refreshPlan();
+  }
+  function pickPreset(p){
+    if(status==="running"||status==="paused") return;
+    workoutMs=p[0]; restMs=p[1];
+    renderIntervalUI();
+    if(status==="done") resetState();
+    updateButtonStates();
+  }
+  function bumpWorkout(dir){
+    if(status==="running"||status==="paused") return;
+    workoutMs=Math.min(MAX_WORKOUT_MS,Math.max(MIN_WORKOUT_MS,workoutMs+dir*STEP_MS));
+    renderIntervalUI();
+    if(status==="done") resetState();
+  }
+  function bumpRest(dir){
+    if(status==="running"||status==="paused") return;
+    restMs=Math.min(MAX_REST_MS,Math.max(MIN_REST_MS,restMs+dir*STEP_MS));
+    renderIntervalUI();
+    if(status==="done") resetState();
+  }
+  function bumpSets(dir){
+    if(status==="running"||status==="paused") return;
+    numSets=Math.min(MAX_SETS,Math.max(1,numSets+dir));
+    renderIntervalUI();
+    if(status==="done") resetState();
+    else if(status==="idle") setLabelEl.textContent=previewSetLabel();
+    updateButtonStates();
+  }
+  function selectMinutes(min){
+    if(status==="running"||status==="paused") return;
+    totalMinutes=min;
+    markSelected(timeChips,function(c){ return c.textContent===String(min); });
+    refreshPlan();
+    if(status==="done") resetState();
+    else if(status==="idle") setLabelEl.textContent=previewSetLabel();
+    updateButtonStates();
+  }
+  function previewSetLabel(){
+    return (mode==="sets")?("Set 1 of "+numSets):"Set 1";
+  }
+  function setMode(m){
+    if(status==="running"||status==="paused") return;
+    mode=m;
+    markSelected(modeBtns,function(c){ return c.getAttribute("data-m")===m; });
+    setsControlEl.hidden=(m!=="sets");
+    timeControlEl.hidden=(m!=="time");
+    if(status==="done") resetState();
+    else if(status==="idle") setLabelEl.textContent=previewSetLabel();
+    refreshPlan();
+    updateButtonStates();
+  }
+
+  /* ---------------- music selection (stays live during a session) -------- */
+  function selectBpm(v){
+    music.bpm=v;
+    if(preview.playing) preview.bpm=v;     // applies to upcoming steps; pitch & timers unaffected
+    markBpm();
+    savePrefs();
+  }
+  function markBpm(){
+    markSelected(bpmChips,function(c){ return c.textContent===String(music.bpm); });
+  }
+  function selectStyle(k){
+    music.style=k;
+    STYLES[k] && (music.bpm=STYLES[k].bpm);   // suggested tempo per style; user may change after
+    markSelected(styleBtns,function(c){ return c.getAttribute("data-style")===k; });
+    bpmHintEl.textContent="· suggested "+STYLES[k].bpm;
+    markBpm();
+    if(preview.playing){ stopPreview(true); startPreview(); }   // restart preview in the new style
+    savePrefs();
+  }
+  function paintMusicBtn(){
+    musicBtnEl.classList.toggle("off",!music.on);
+    musicBtnEl.setAttribute("aria-pressed",music.on?"true":"false");
+  }
+  function setMusicOn(on){
+    music.on=on;
+    musicSwitchEl.checked=on;
+    paintMusicBtn();
+    ensureAudio();
+    if(!music.on){ stopMusic(); stopPreview(); }
+    else if(status==="running"&&curPhase==="workout") startMusic();
+    savePrefs();
+  }
+  function onMusicSwitch(){ setMusicOn(musicSwitchEl.checked); }
+  function onVolume(v){
+    musicVol=Number(v)/100;
+    volumeEl.value=String(Math.round(musicVol*100));
+    liveVolumeEl.value=volumeEl.value;
+    if(musicBus&&(music.playing||preview.playing)){
+      try{ musicBus.gain.cancelScheduledValues(audioCtx.currentTime); musicBus.gain.value=musicVol; }catch(e){}
+    }
+    savePrefs();
+  }
+
+  /* ---------------- themes + prefs ---------------- */
+  var PREFS_KEY="jrit-prefs-v2";
+  function setTheme(name){
+    document.body.setAttribute("data-theme",name);
+    for(var i=0;i<themeDots.length;i++){
+      themeDots[i].setAttribute("aria-pressed",themeDots[i].getAttribute("data-theme")===name?"true":"false");
+    }
+  }
+  function savePrefs(){
+    try{
+      localStorage.setItem(PREFS_KEY,JSON.stringify({
+        theme:document.body.getAttribute("data-theme"),
+        bpm:music.bpm, style:music.style, vol:Math.round(musicVol*100),
+        mode:mode, numSets:numSets, totalMinutes:totalMinutes,
+        workoutMs:workoutMs, restMs:restMs
+      }));
+    }catch(e){}
+  }
+  function loadPrefs(){
+    try{
+      var p=JSON.parse(localStorage.getItem(PREFS_KEY)||"null");
+      if(!p) return;
+      if(["aurora","ocean","sunset","graphite"].indexOf(p.theme)!==-1) setTheme(p.theme);
+      if(p.style&&STYLES[p.style]) music.style=p.style;
+      if([100,120,130,140,160,175].indexOf(p.bpm)!==-1) music.bpm=p.bpm;
+      if(typeof p.vol==="number"){ musicVol=Math.min(1,Math.max(0,p.vol/100)); }
+      if(typeof p.workoutMs==="number"&&p.workoutMs>=MIN_WORKOUT_MS&&p.workoutMs<=MAX_WORKOUT_MS) workoutMs=p.workoutMs;
+      if(typeof p.restMs==="number"&&p.restMs>=MIN_REST_MS&&p.restMs<=MAX_REST_MS) restMs=p.restMs;
+      if(p.numSets>=1&&p.numSets<=MAX_SETS) numSets=p.numSets;
+      if(TIME_OPTIONS_MIN.indexOf(p.totalMinutes)!==-1) totalMinutes=p.totalMinutes;
+    }catch(e){}
+  }
+  /* ---------------- UI state ---------------- */
+  function updateButtonStates(){
+    var locked=(status==="running"||status==="paused");
+    startBtn.disabled=!(status==="idle"||status==="done");
+    startBtn.textContent=(status==="done")?"Start over":"Start";
+    pauseBtn.disabled=!locked;
+    pauseBtn.textContent=(status==="paused")?"Resume":"Pause";
+    resetBtn.disabled=(status==="idle");
+    // lock mode, sets, total time, workout & rest times while running/paused
+    var i;
+    for(i=0;i<modeBtns.length;i++) modeBtns[i].disabled=locked;
+    for(i=0;i<presetBtns.length;i++) presetBtns[i].disabled=locked;
+    for(i=0;i<timeChips.length;i++) timeChips[i].disabled=locked;
+    workDownEl.disabled=locked; workUpEl.disabled=locked;
+    restDownEl.disabled=locked; restUpEl.disabled=locked;
+    setsDownEl.disabled=locked; setsUpEl.disabled=locked;
+    document.body.classList.toggle("session-active",locked);
+  }
+  function setStateClass(cls){
+    document.body.classList.remove("state-idle","state-workout","state-rest");
+    if(cls) document.body.classList.add(cls);
+  }
+  function applyPhase(st){
+    curPhase=st.phase;
+    if(st.phase==="workout"){
+      setStateClass("state-workout");
+      phaseLabelEl.textContent="Workout";
+      if(music.on&&!music.playing&&status==="running") startMusic();  // workout only, from beat 1
+    }else{
+      setStateClass("state-rest");
+      phaseLabelEl.textContent="Rest";
+      stopMusic();
+    }
+    setLabelEl.textContent=(mode==="sets")?("Set "+st.set+" of "+numSets):("Set "+st.set);
+  }
+  // Pre-schedule the last-3s beeps and the phase-change blip for the current
+  // phase on the audio clock, so they fire exactly on the boundary.
+  function schedulePhaseCues(st,elapsed){
+    if(!audioCtx) return;
+    var phaseEndElapsed=st.phaseStart+st.phaseDur;
+    var key0=(st.phase==="workout"?"W":"R")+st.set;
+    for(var k=3;k>=1;k--){
+      var atElapsed=phaseEndElapsed-k*1000;
+      var key=key0+":t"+k;
+      if(cueKeys[key]||atElapsed<=elapsed) continue;
+      cueKeys[key]=1;
+      cueTick(lastResumeTs+atElapsed);
+    }
+    if(phaseEndElapsed<totalDuration-1){          // no change-cue after the final phase
+      var ck=key0+":chg";
+      if(!cueKeys[ck]){ cueKeys[ck]=1; cueChange(lastResumeTs+phaseEndElapsed); }
+    }
+  }
+
+  /* ---------------- settings sheet (phone slide-up / desktop side panel) -- */
+  function isPhone(){ return window.matchMedia("(max-width:899px)").matches; }
+  function setSheet(open){
+    document.body.classList.toggle("sheet-open",open);
+    sheetHandleEl.setAttribute("aria-expanded",open?"true":"false");
+  }
+  // CSS hides the panel entirely while a session is in progress; here we only
+  // decide what is shown when the user resets or the workout completes.
+  function restoreAfterSession(){ setSheet(true); }
+
+  /* ---------------- session lifecycle ---------------- */
+  function resetState(){
+    if(intervalId){ clearInterval(intervalId); intervalId=null; }
+    releaseWakeLock();
+    stopMusic();
+    stopPreview();
+    cancelCues();
+    status="idle"; frozenElapsed=0; lastResumeTs=0;
+    prevPhaseKey=null; resyncCues=false; curPhase=null;
+    setStateClass("state-idle");
+    phaseLabelEl.hidden=false; setLabelEl.hidden=false;
+    ringWrapEl.hidden=false; pulseEl.hidden=false;
+    doneMessageEl.hidden=true;
+    pulseEl.classList.remove("beat");
+    phaseLabelEl.textContent="Ready";
+    setLabelEl.textContent=previewSetLabel();
+    countdownEl.textContent=String(Math.ceil(workoutMs/1000));
+    ringFillEl.style.strokeDashoffset="0";
+    sessionTimerEl.textContent="00:00";
+    restoreAfterSession();
+    updateButtonStates();
+  }
+  function start(){
+    ensureAudio();
+    if(status==="done"||status==="idle") resetState();
+    refreshPlan();
+    cancelCues();
+    status="running";
+    frozenElapsed=0;
+    lastResumeTs=Date.now();
+    prevPhaseKey=null; resyncCues=false;
+    acquireWakeLock();
+    cueChange(Date.now()+40);                     // "go" blip
+    updateButtonStates();
+    if(!intervalId) intervalId=setInterval(tick,100);
+    tick();
+  }
+  function togglePause(){
+    if(status==="running"){
+      frozenElapsed+=Date.now()-lastResumeTs;
+      status="paused";
+      if(intervalId){ clearInterval(intervalId); intervalId=null; }
+      releaseWakeLock();
+      stopMusic();
+      stopPreview();
+      cancelCues();
+    }else if(status==="paused"){
+      lastResumeTs=Date.now();
+      status="running";
+      resyncCues=true;                            // re-schedule cues for the current phase
+      acquireWakeLock();
+      cueChange(Date.now()+40);
+      if(!intervalId) intervalId=setInterval(tick,100);
+      tick();
+    }
+    updateButtonStates();
+  }
+  function tick(){
+    if(status!=="running") return;
+    var elapsed=frozenElapsed+(Date.now()-lastResumeTs);   // ONE clock
+    if(elapsed>=totalDuration){ finish(); return; }
+    render(elapsed);
+    pumpState(music);
+    drainPulses();
+  }
+  function render(elapsed){
+    // Both displays are derived from this same elapsed value in the same tick,
+    // with one rounding basis: they can never change at different moments.
+    sessionTimerEl.textContent=formatTime(Math.min(elapsed,totalDuration));
+    var st=(mode==="sets")?deriveState(elapsed,workoutMs,restMs,numSets)
+                          :deriveStateTime(elapsed,workoutMs,restMs,totalDuration);
+    if(st.done) return;
+    var key=(st.phase==="workout"?"W":"R")+st.set;
+    if(key!==prevPhaseKey||resyncCues){
+      prevPhaseKey=key; resyncCues=false;
+      applyPhase(st);
+      schedulePhaseCues(st,elapsed);
+    }
+    countdownEl.textContent=Math.ceil(st.remaining/1000);
+    ringFillEl.style.strokeDashoffset=String(RING_C*(1-st.remaining/st.phaseDur));
+  }
+  function finish(){
+    status="done";
+    if(intervalId){ clearInterval(intervalId); intervalId=null; }
+    releaseWakeLock();
+    stopMusic();
+    stopPreview();
+    cancelCues();
+    setStateClass(null);
+    phaseLabelEl.hidden=true; setLabelEl.hidden=true;
+    ringWrapEl.hidden=true; pulseEl.hidden=true;
+    doneMessageEl.hidden=false;
+    finalTimeEl.textContent="Total time "+formatTime(totalDuration);
+    sessionTimerEl.textContent=formatTime(totalDuration);
+    playDoneFanfare();
+    restoreAfterSession();
+    updateButtonStates();
+  }
+
+  /* ---------------- events ---------------- */
+  startBtn.addEventListener("click",start);
+  pauseBtn.addEventListener("click",togglePause);
+  resetBtn.addEventListener("click",resetState);
+  sheetHandleEl.addEventListener("click",function(){
+    if(status==="running"||status==="paused"){ if(isPhone()) return; }  // session: stay collapsed on phones
+    setSheet(!document.body.classList.contains("sheet-open"));
+  });
+  workDownEl.addEventListener("click",function(){ bumpWorkout(-1); });
+  workUpEl.addEventListener("click",function(){ bumpWorkout(1); });
+  restDownEl.addEventListener("click",function(){ bumpRest(-1); });
+  restUpEl.addEventListener("click",function(){ bumpRest(1); });
+  setsDownEl.addEventListener("click",function(){ bumpSets(-1); });
+  setsUpEl.addEventListener("click",function(){ bumpSets(1); });
+  musicSwitchEl.addEventListener("change",onMusicSwitch);
+  musicBtnEl.addEventListener("click",function(){ setMusicOn(!music.on); });
+  previewBtn.addEventListener("click",function(){ preview.playing?stopPreview():startPreview(); });
+  volumeEl.addEventListener("input",function(){ onVolume(volumeEl.value); });
+  liveVolumeEl.addEventListener("input",function(){ onVolume(liveVolumeEl.value); });
+  muteBtn.addEventListener("click",function(){
+    muted=!muted;
+    muteBtn.textContent=muted?"🔇":"🔊";
+    muteBtn.setAttribute("aria-label",muted?"Unmute":"Mute");
+    ensureAudio();
+    if(masterOut){ try{ masterOut.gain.value=muted?0:1; }catch(e){} }
+  });
+  modeBtns=Array.prototype.slice.call(modeSegEl.querySelectorAll("button"));
+  for(var mi=0;mi<modeBtns.length;mi++){
+    (function(btn){ btn.addEventListener("click",function(){ setMode(btn.getAttribute("data-m")); }); })(modeBtns[mi]);
+  }
+  for(var ti=0;ti<themeDots.length;ti++){
+    themeDots[ti].addEventListener("click",function(){ setTheme(this.getAttribute("data-theme")); savePrefs(); });
+  }
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible"){
+      if(status==="running"){ acquireWakeLock(); tick(); }   // resync from timestamps
+      if(audioCtx&&audioCtx.state==="suspended"&&(music.playing||status==="running")){
+        try{ audioCtx.resume(); }catch(e){}
+      }
+    }else{
+      if(preview.playing) stopPreview();
+    }
+  });
+
+  /* ---------------- init ---------------- */
+  buildPresets();
+  buildTimeChips();
+  buildBpmChips();
+  buildStyleChips();
+  loadPrefs();
+  musicSwitchEl.checked=false;                     // music defaults to off
+  paintMusicBtn();
+  volumeEl.value=String(Math.round(musicVol*100));
+  liveVolumeEl.value=volumeEl.value;
+  bpmHintEl.textContent="· suggested "+STYLES[music.style].bpm;
+  markSelected(styleBtns,function(c){ return c.getAttribute("data-style")===music.style; });
+  markBpm();
+  markSelected(timeChips,function(c){ return c.textContent===String(totalMinutes); });
+  setMode(mode);
+  renderIntervalUI();
+  resetState();
+  if(isPhone()) setSheet(false);   // first load on phones: timer first, sheet one tap away
+
+  // small debug handle for automated testing
+  window.__wt={
+    get status(){ return status; },
+    get elapsed(){ return (status==="running")?frozenElapsed+(Date.now()-lastResumeTs):frozenElapsed; },
+    get phase(){ return curPhase; },
+    get music(){ return {on:music.on,playing:music.playing,bpm:music.bpm,style:music.style}; },
+    get preview(){ return {playing:preview.playing,style:preview.style,bpm:preview.bpm}; },
+    get audioState(){ return audioCtx ? audioCtx.state : "none"; },
+    get mode(){ return mode; },
+    get plan(){ return {workoutMs:workoutMs,restMs:restMs,numSets:numSets,totalMinutes:totalMinutes,totalMs:totalDuration}; },
+    setPlan:function(p){
+      if(p.workoutMs!=null) workoutMs=p.workoutMs;
+      if(p.restMs!=null) restMs=p.restMs;
+      if(p.numSets!=null) numSets=p.numSets;
+      if(p.totalMinutes!=null) totalMinutes=p.totalMinutes;
+      renderIntervalUI();
+      if(status==="done") resetState();
+    }
+  };
+})();
+</script>
+</body>
+</html>
