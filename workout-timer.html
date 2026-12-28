@@ -201,10 +201,24 @@ body.countdown-active #controls{margin-top:10px}
   body.sheet-open .sessionLabel{display:none}
   body.sheet-open #sessionTimer{font-size:16px}
   body.sheet-open #controls{display:flex;flex:none;margin:0;gap:6px}
+  /* countdown may keep the sheet open (strip carries Cancel + Music): beat the
+     session-active hide rule above, which uses transform:translateY(115%) */
+  body.sheet-open.countdown-active #settingsPanel{transform:translateY(0)}
   body.sheet-open #controls .btn{width:38px;height:38px;padding:0;border-radius:12px;display:flex;align-items:center;justify-content:center}
   body.sheet-open #controls .lb{display:none}
   body.sheet-open .ic{display:inline;font-size:15px;line-height:1}
   body.sheet-open #musicBtn{font-size:16px}
+  /* idle/done strip carries Start + Music only (Pause/Reset are inert outside a session) */
+  body.sheet-open:not(.session-active) #pauseBtn,body.sheet-open:not(.session-active) #resetBtn{display:none}
+  /* countdown strip carries Cancel + Music only (beats the .btn display:flex above) */
+  body.sheet-open.countdown-active #controls #startBtn,
+  body.sheet-open.countdown-active #controls #pauseBtn,
+  body.sheet-open.countdown-active #controls #resetBtn{display:none}
+  /* done: the compact readout is replaced by the completion message */
+  body.sheet-open.session-done #phaseLabel,body.sheet-open.session-done #ringWrap,body.sheet-open.session-done .sessionRow{display:none}
+  body.sheet-open.session-done #doneMessage{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0;overflow:hidden}
+  body.sheet-open.session-done .doneTitle{font-size:13px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.sheet-open.session-done #finalTime{font-size:13px;margin:0;flex:none}
   body.sheet-open main{padding-bottom:calc(var(--sheetH) + 130px)}
 }
 /* short or landscape phone screens: the panel gets whatever the strip leaves */
@@ -280,10 +294,10 @@ body.countdown-active #controls{margin-top:10px}
     </section>
 
     <section id="controls">
-      <button id="cancelBtn" class="btn cancelBtn" type="button" hidden><span class="ic" aria-hidden="true">✕</span><span class="lb">Cancel</span></button>
+      <button id="cancelBtn" class="btn cancelBtn" type="button" hidden aria-label="Cancel" title="Cancel"><span class="ic" aria-hidden="true">✕</span><span class="lb">Cancel</span></button>
       <button id="startBtn" class="btn" type="button"><span class="ic" aria-hidden="true">▶</span><span class="lb">Start</span></button>
       <button id="pauseBtn" class="btn subBtn" type="button" disabled><span class="ic" aria-hidden="true">⏸</span><span class="lb">Pause</span></button>
-      <button id="resetBtn" class="btn subBtn" type="button" disabled><span class="ic" aria-hidden="true">↺</span><span class="lb">Reset</span></button>
+      <button id="resetBtn" class="btn subBtn" type="button" disabled aria-label="Reset" title="Reset"><span class="ic" aria-hidden="true">↺</span><span class="lb">Reset</span></button>
       <button id="musicBtn" class="btn subBtn off" type="button" aria-label="Music" aria-pressed="false" title="Music on/off">🎵</button>
     </section>
   </div>
@@ -366,7 +380,7 @@ body.countdown-active #controls{margin-top:10px}
 <script>
 (function(){
 "use strict";
-  /*__LOGIC_START__*/
+  //LOGIC_START//
   var WORKOUT_MS = 60000;   // default 60 s workout
   var REST_MS    = 30000;   // default 30 s rest
   var MAX_SETS   = 20;
@@ -525,7 +539,87 @@ body.countdown-active #controls{margin-top:10px}
     var ss = (s<10?"0":"")+s;
     return h>0 ? h+":"+mm+":"+ss : mm+":"+ss;
   }
-  /*__LOGIC_END__*/
+
+  /* ---------------- pure spec-facing helpers (test-logic.mjs surface) ----
+     No DOM, no clock reads: everything takes explicit inputs. */
+  var GET_READY_OPTIONS=[0,3,5,10];
+  var DEFAULT_PREFS={theme:"aurora",style:"techno",bpm:120,vol:70,mode:"sets",
+                     numSets:3,totalMinutes:5,workoutSec:60,restSec:30,getReadySec:3};
+
+  // buildPlan enumerates the session. getReadySec is deliberately NOT part of
+  // the plan: the countdown happens before session time begins, so plans are
+  // identical across every get-ready option.
+  function buildPlan(cfg){
+    cfg=cfg||{};
+    var mode=(cfg.mode==="time")?"time":"sets";
+    var workoutMs=Number(cfg.workoutSec)*1000, restMs=Number(cfg.restSec)*1000;
+    var src, totalMs, phases=[], i;
+    if(mode==="time"){
+      totalMs=computeTotalTime(Number(cfg.totalMinutes)||DEFAULT_PREFS.totalMinutes);
+      src=enumeratePhasesTime(workoutMs,restMs,totalMs);
+    }else{
+      var n=Math.max(1,Math.min(MAX_SETS,Math.floor(Number(cfg.sets))||1));
+      totalMs=computeTotalSets(workoutMs,restMs,n);
+      src=enumeratePhasesSets(workoutMs,restMs,n);
+    }
+    for(i=0;i<src.length;i++)
+      phases.push({type:src[i].phase,durationMs:src[i].dur,startMs:src[i].start});
+    return {mode:mode,phases:phases,totalMs:totalMs};
+  }
+
+  // sanitizePrefs validates one stored-prefs object. Unknown/invalid values are
+  // dropped; legacy *Ms keys are accepted and converted to *Sec. "music" is
+  // deliberately never carried over (music always starts OFF on load).
+  function sanitizePrefs(p){
+    var out={};
+    if(!p||typeof p!=="object") return out;
+    if(["aurora","ocean","sunset","graphite"].indexOf(p.theme)!==-1) out.theme=p.theme;
+    if(typeof p.style==="string"&&Object.prototype.hasOwnProperty.call(STYLES,p.style)) out.style=p.style;
+    if([90,100,120,130,140,160,175].indexOf(p.bpm)!==-1) out.bpm=p.bpm;
+    if(typeof p.vol==="number"&&p.vol>=0&&p.vol<=100) out.vol=Math.round(p.vol);
+    if(p.mode==="sets"||p.mode==="time") out.mode=p.mode;
+    if(typeof p.numSets==="number"&&p.numSets>=1&&p.numSets<=MAX_SETS) out.numSets=p.numSets;
+    if(TIME_OPTIONS_MIN.indexOf(p.totalMinutes)!==-1) out.totalMinutes=p.totalMinutes;
+    if(typeof p.workoutSec==="number"&&p.workoutSec%5===0&&p.workoutSec>=10&&p.workoutSec<=600) out.workoutSec=p.workoutSec;
+    else if(typeof p.workoutMs==="number"&&p.workoutMs%5000===0&&p.workoutMs>=10000&&p.workoutMs<=600000) out.workoutSec=p.workoutMs/1000;
+    if(typeof p.restSec==="number"&&p.restSec%5===0&&p.restSec>=0&&p.restSec<=300) out.restSec=p.restSec;
+    else if(typeof p.restMs==="number"&&p.restMs%5000===0&&p.restMs>=0&&p.restMs<=300000) out.restSec=p.restMs/1000;
+    if(GET_READY_OPTIONS.indexOf(p.getReadySec)!==-1) out.getReadySec=p.getReadySec;
+    return out;
+  }
+
+  // resolvePhaseAtElapsed maps one elapsed value onto a plan (pure).
+  function resolvePhaseAtElapsed(elapsed, plan){
+    var acc=0, set=0, i, ph;
+    for(i=0;i<plan.phases.length;i++){
+      ph=plan.phases[i];
+      if(ph.type==="workout") set++;
+      if(elapsed<acc+ph.durationMs){
+        return {phase:ph.type,set:set,remaining:acc+ph.durationMs-elapsed,
+                phaseStart:acc,phaseDur:ph.durationMs,done:false};
+      }
+      acc+=ph.durationMs;
+    }
+    return {phase:"done",set:set,remaining:0,phaseStart:elapsed,phaseDur:0,done:true};
+  }
+
+  // resolveCountdownTransition: the get-ready boundary, pure. If the tab was
+  // hidden past "Go", overshootMs carries the session clock to its exact
+  // position; an overshoot beyond the plan finishes the session immediately.
+  function resolveCountdownTransition(now, countdownEndTs, plan){
+    if(now<countdownEndTs)
+      return {status:"countdown",overshootMs:0,phase:null};
+    var overshootMs=now-countdownEndTs;
+    if(plan&&overshootMs>=plan.totalMs)
+      return {status:"done",overshootMs:overshootMs,
+              phase:{phase:"done",set:0,remaining:0,phaseStart:overshootMs,phaseDur:0,done:true}};
+    return {status:"running",overshootMs:overshootMs,
+            phase:plan?resolvePhaseAtElapsed(overshootMs,plan):null};
+  }
+
+  function formatSessionClock(ms){ return formatTime(ms); }              // MM:SS, floor
+  function formatCountdownSecs(ms){ return String(Math.max(1,Math.ceil(ms/1000))); }
+  //LOGIC_END//
 
   // Test hook: #fast in the URL compresses time ~50x for end-to-end tests.
   // Normal use is unaffected (no hash).
@@ -800,7 +894,7 @@ body.countdown-active #controls{margin-top:10px}
   // then the "Go" chord exactly at the boundary — all on the audio clock.
   function scheduleReadyCues(){
     if(!audioCtx) return;
-    var goTs=countdownStartTs+getReadySec*1000;
+    var goTs=countdownEndTs;
     var n=Math.min(3,getReadySec);
     for(var k=n;k>=1;k--) cueTick(goTs-k*1000);
     goSound(goTs+40);
@@ -852,10 +946,10 @@ body.countdown-active #controls{margin-top:10px}
   var status="idle";            // idle | countdown | running | paused | done
   var frozenElapsed=0;          // accumulated ms while previously running
   var lastResumeTs=0;           // Date.now() of last start/resume
-  var prevPhaseKey=null, resyncCues=false, curPhase=null;
+  var prevPhaseKey=null, resyncCues=false, curPhase=null, curPlan=null;
   var intervalId=null;
   var getReadySec=3;            // get-ready countdown before the first workout (0 = off)
-  var countdownStartTs=0;       // Date.now() when the get-ready countdown began
+  var countdownEndTs=0;         // Date.now() at which "Go" fires (start + getReadySec)
   var presetBtns=[], styleBtns=[], modeBtns=[], timeChips=[], bpmChips=[], getReadyBtns=[];
     /* ---------------- settings UI builders ---------------- */
   function addChip(grid,value,label,cls,onPick,store){
@@ -916,6 +1010,8 @@ body.countdown-active #controls{margin-top:10px}
   function refreshPlan(){
     totalDuration=(mode==="sets")?computeTotalSets(workoutMs,restMs,numSets)
                                  :computeTotalTime(totalMinutes);
+    curPlan=buildPlan({mode:mode,workoutSec:workoutMs/1000,restSec:restMs/1000,
+                       sets:numSets,totalMinutes:totalMinutes,getReadySec:getReadySec});
     plannedSetsEl.textContent="Estimated total "+formatTime(computeTotalSets(workoutMs,restMs,numSets))+
       " · "+numSets+" × "+fmtDur(workoutMs)+" + "+(restMs>0?(numSets-1)+" × "+fmtDur(restMs):"no rest");
   }
@@ -1039,7 +1135,7 @@ body.countdown-active #controls{margin-top:10px}
         theme:document.body.getAttribute("data-theme"),
         bpm:music.bpm, style:music.style, vol:Math.round(musicVol*100),
         mode:mode, numSets:numSets, totalMinutes:totalMinutes,
-        workoutMs:workoutMs, restMs:restMs, getReadySec:getReadySec
+        workoutSec:workoutMs/1000, restSec:restMs/1000, getReadySec:getReadySec
       }));
     }catch(e){}
   }
@@ -1047,19 +1143,24 @@ body.countdown-active #controls{margin-top:10px}
     try{
       var p=JSON.parse(localStorage.getItem(PREFS_KEY)||"null");
       if(!p) return;
-      if(["aurora","ocean","sunset","graphite"].indexOf(p.theme)!==-1) setTheme(p.theme);
-      if(p.style&&STYLES[p.style]) music.style=p.style;
-      if([90,100,120,130,140,160,175].indexOf(p.bpm)!==-1) music.bpm=p.bpm;
-      if(typeof p.vol==="number"){ musicVol=Math.min(1,Math.max(0,p.vol/100)); }
-      if(typeof p.workoutMs==="number"&&p.workoutMs>=MIN_WORKOUT_MS&&p.workoutMs<=MAX_WORKOUT_MS) workoutMs=p.workoutMs;
-      if(typeof p.restMs==="number"&&p.restMs>=MIN_REST_MS&&p.restMs<=MAX_REST_MS) restMs=p.restMs;
-      if(p.numSets>=1&&p.numSets<=MAX_SETS) numSets=p.numSets;
-      if(TIME_OPTIONS_MIN.indexOf(p.totalMinutes)!==-1) totalMinutes=p.totalMinutes;
-      if([0,3,5,10].indexOf(p.getReadySec)!==-1) getReadySec=p.getReadySec;
+      var c=sanitizePrefs(p);
+      if(c.theme) setTheme(c.theme);
+      if(c.style) music.style=c.style;
+      if(c.bpm) music.bpm=c.bpm;
+      if(typeof c.vol==="number") musicVol=c.vol/100;
+      if(c.mode) mode=c.mode;
+      if(c.numSets) numSets=c.numSets;
+      if(c.totalMinutes) totalMinutes=c.totalMinutes;
+      if(c.workoutSec) workoutMs=c.workoutSec*1000;
+      if(typeof c.restSec==="number") restMs=c.restSec*1000;
+      if(typeof c.getReadySec==="number") getReadySec=c.getReadySec;
     }catch(e){}
   }
   /* ---------------- UI state ---------------- */
-  function setBtnLabel(btn,txt){ var s=btn.querySelector(".lb"); if(s) s.textContent=txt; else btn.textContent=txt; }
+  function setBtnLabel(btn,txt){
+    var s=btn.querySelector(".lb"); if(s) s.textContent=txt; else btn.textContent=txt;
+    btn.setAttribute("aria-label",txt); btn.setAttribute("title",txt);
+  }
   function setBtnIcon(btn,ic){ var s=btn.querySelector(".ic"); if(s) s.textContent=ic; }
   function updateButtonStates(){
     var locked=(status==="running"||status==="paused"||status==="countdown");
@@ -1086,7 +1187,7 @@ body.countdown-active #controls{margin-top:10px}
     document.body.classList.toggle("running-active",(status==="running"||status==="paused"));
   }
   function setStateClass(cls){
-    document.body.classList.remove("state-idle","state-workout","state-rest");
+    document.body.classList.remove("state-idle","state-countdown","state-workout","state-rest","state-done");
     if(cls) document.body.classList.add(cls);
   }
   function applyPhase(st){
@@ -1147,12 +1248,9 @@ body.countdown-active #controls{margin-top:10px}
   window.addEventListener("resize",syncSheetHeight);
   if(window.ResizeObserver){ try{ var so=new ResizeObserver(syncSheetHeight); so.observe(settingsPanelEl); so.observe($("controls")); }catch(e){} }
   // CSS hides the panel entirely while a session is in progress; here we only
-  // decide what is shown when the user resets or the workout completes.
-  // On phones the done message owns the screen (sheet closed); reset reopens it.
-  function restoreAfterSession(kind){
-    if(isPhone()&&kind==="done"){ setSheet(false); return; }
-    setSheet(true);
-  }
+  // decide what is shown when the user resets or the workout completes:
+  // the settings panel becomes available again in both cases.
+  function restoreAfterSession(){ setSheet(true); }
 
   /* ---------------- session lifecycle ---------------- */
   function resetState(){
@@ -1163,6 +1261,7 @@ body.countdown-active #controls{margin-top:10px}
     cancelCues();
     status="idle"; frozenElapsed=0; lastResumeTs=0;
     prevPhaseKey=null; resyncCues=false; curPhase=null;
+    document.body.classList.remove("session-done");
     setStateClass("state-idle");
     phaseLabelEl.hidden=false; setLabelEl.hidden=false;
     ringWrapEl.hidden=false; pulseEl.hidden=false;
@@ -1187,8 +1286,9 @@ body.countdown-active #controls{margin-top:10px}
     acquireWakeLock();
     if(getReadySec>0){
       status="countdown";
-      countdownStartTs=Date.now();
+      countdownEndTs=Date.now()+getReadySec*1000;
       scheduleReadyCues();                         // beeps + "Go" pre-scheduled on the audio clock
+      setStateClass("state-countdown");
       updateButtonStates();
       if(!intervalId) intervalId=setInterval(tick,100);
       renderCountdown(getReadySec*1000);
@@ -1212,12 +1312,15 @@ body.countdown-active #controls{margin-top:10px}
     sessionTimerEl.textContent="00:00";
     ringFillEl.style.strokeDashoffset=String(RING_C);   // empty ring until "Go"
   }
-  function beginSession(goTs){
-    // goTs may be in the past (tab was hidden past "Go") — elapsed stays correct via timestamps
+  // "Go" handler. tr comes from resolveCountdownTransition; the tab may have
+  // been hidden past the boundary, so the overshoot is baked into the clock.
+  function beginSession(tr){
+    if(tr.overshootMs>50) cancelCues();   // suppress stale get-ready beeps from a late return
     status="running";
-    frozenElapsed=0;
-    lastResumeTs=goTs;
+    frozenElapsed=tr.overshootMs;
+    lastResumeTs=Date.now();
     updateButtonStates();
+    if(tr.status==="done"){ finish(); return; }
     if(!intervalId) intervalId=setInterval(tick,100);
     tick();
   }
@@ -1243,9 +1346,9 @@ body.countdown-active #controls{margin-top:10px}
   }
   function tick(){
     if(status==="countdown"){
-      var rem=getReadySec*1000-(Date.now()-countdownStartTs);
-      if(rem<=0) beginSession(countdownStartTs+getReadySec*1000);
-      else renderCountdown(rem);
+      var tr=resolveCountdownTransition(Date.now(), countdownEndTs, curPlan);
+      if(tr.status==="countdown"){ renderCountdown(countdownEndTs-Date.now()); return; }
+      beginSession(tr);                            // "Go" — may already be in the past
       return;
     }
     if(status!=="running") return;
@@ -1278,14 +1381,15 @@ body.countdown-active #controls{margin-top:10px}
     stopMusic();
     stopPreview();
     cancelCues();
-    setStateClass(null);
+    setStateClass("state-done");
+    document.body.classList.add("session-done");
     phaseLabelEl.hidden=true; setLabelEl.hidden=true;
     ringWrapEl.hidden=true; pulseEl.hidden=true;
     doneMessageEl.hidden=false;
     finalTimeEl.textContent="Total time "+formatTime(totalDuration);
     sessionTimerEl.textContent=formatTime(totalDuration);
     playDoneFanfare();
-    restoreAfterSession("done");
+    restoreAfterSession();
     updateButtonStates();
   }
 
@@ -1295,7 +1399,9 @@ body.countdown-active #controls{margin-top:10px}
   pauseBtn.addEventListener("click",togglePause);
   resetBtn.addEventListener("click",resetState);
   sheetHandleEl.addEventListener("click",function(){
-    if(status==="running"||status==="paused"||status==="countdown"){ if(isPhone()) return; }  // session: stay collapsed on phones
+    // running/paused: the session UI owns the screen — stay collapsed on phones.
+    // countdown: allowed, so the strip can carry Cancel + Music (spec §8).
+    if((status==="running"||status==="paused")&&isPhone()) return;
     setSheet(!document.body.classList.contains("sheet-open"));
   });
   getReadyBtns=Array.prototype.slice.call(getReadySegEl.querySelectorAll("button"));
@@ -1361,8 +1467,12 @@ body.countdown-active #controls{margin-top:10px}
     get audioState(){ return audioCtx ? audioCtx.state : "none"; },
     get mode(){ return mode; },
     get getReady(){ return getReadySec; },
-    get countdownRem(){ return (status==="countdown")?Math.max(0,getReadySec*1000-(Date.now()-countdownStartTs)):null; },
-    setGetReady:function(v){ if([0,3,5,10].indexOf(v)!==-1){ getReadySec=v; paintGetReady(); } },
+    get countdownRemainingMs(){ return (status==="countdown")?Math.max(0,countdownEndTs-Date.now()):null; },
+    get countdownRem(){ return this.countdownRemainingMs; },
+    setGetReady:function(v){ if(GET_READY_OPTIONS.indexOf(v)!==-1){ getReadySec=v; paintGetReady(); } },
+    // test hook: rewind the countdown boundary to simulate a hidden-tab jump
+    // past "Go" (E2E-03). Positive ms moves "Go" further into the past.
+    jumpCountdown:function(ms){ if(status==="countdown") countdownEndTs-=Number(ms)||0; },
     get plan(){ return {workoutMs:workoutMs,restMs:restMs,numSets:numSets,totalMinutes:totalMinutes,totalMs:totalDuration}; },
     setPlan:function(p){
       if(p.workoutMs!=null) workoutMs=p.workoutMs;
