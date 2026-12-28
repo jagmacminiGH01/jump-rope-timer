@@ -130,10 +130,11 @@ body.sheet-open #sheetHandle .chev{transform:rotate(180deg)}
 #previewBtn.on{background:var(--accent);color:#08111f;border-color:var(--accent)}
 input[type=range]{width:100%;accent-color:var(--accent);height:30px;margin-top:2px}
 /* main controls */
-#controls{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:14px}
+#controls{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
 .btn{border:none;cursor:pointer;touch-action:manipulation;transition:transform .05s ease,opacity .2s ease}
 .btn:active:not(:disabled){transform:scale(.97)}
 .btn:disabled{opacity:.35;cursor:default}
+.ic{display:none} /* icon spans only surface in the phone sheet-open strip */
 #startBtn{grid-column:1/-1;font-size:clamp(23px,6.2vw,29px);padding:17px;border-radius:20px;background:var(--accent);color:#08111f;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.35)}
 .subBtn{font-size:clamp(16px,4.4vw,20px);font-weight:700;padding:14px 0;border-radius:16px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .subBtn.off{opacity:.4}
@@ -148,7 +149,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:30px;margin-top:2
   background:rgba(10,14,22,.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
   border-top:1px solid rgba(255,255,255,.14);
 }
-body.session-active #liveBar{display:flex}
+body.running-active #liveBar{display:flex}
 #liveStyles{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 #liveStyles .chip{padding:8px 0;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #liveRow{display:flex;align-items:center;gap:10px}
@@ -160,10 +161,60 @@ body.session-active{padding-bottom:110px}
 body.session-active #settingsPanel{transform:translateY(115%)} /* settings fully hidden while a session is in progress (phone) */
 /* during a session the timer must fill the screen above the live bar */
 body.session-active #startBtn{display:none}
-body.session-active #controls{grid-template-columns:repeat(4,1fr)}
+body.session-active #controls{grid-template-columns:repeat(3,1fr)}
 body.session-active .stage{padding:12px 14px}
 body.session-active #ringWrap{width:min(70vw,320px,46vh)}
 body.session-active #controls{margin-top:10px}
+/* get-ready countdown state: Cancel replaces Start/Pause/Reset */
+#cancelBtn{grid-column:1/-1;font-size:clamp(21px,5.6vw,27px);padding:16px;border-radius:20px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.34);color:#fff;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+body.countdown-active #startBtn,body.countdown-active #pauseBtn,body.countdown-active #resetBtn{display:none}
+body.countdown-active #musicBtn{grid-column:1/-1}
+body.countdown-active #controls{margin-top:10px}
+.segRow.mini{gap:5px}
+.segRow.mini .chip{padding:9px 0;font-size:13px}
+/* phone: when the settings sheet is open, timer + controls collapse into a
+   single horizontal strip (compact readout + icon-only buttons) above it */
+@media (max-width:899px){
+  body.sheet-open{--sheetH:46vh}
+  body.sheet-open #settingsPanel{
+    max-height:min(64vh,calc(100vh - 150px));
+    max-height:min(64dvh,calc(100dvh - 150px));
+  }
+  body.sheet-open .head{display:none}
+  body.sheet-open .timerCol{
+    position:fixed;left:0;right:0;bottom:calc(var(--sheetH) + 22px);z-index:35;
+    display:flex;align-items:center;gap:10px;padding:9px 12px;
+    background:rgba(10,14,22,.8);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+    border-top:1px solid rgba(255,255,255,.14);
+  }
+  body.sheet-open .stage{
+    flex:1;min-width:0;display:flex;align-items:center;gap:10px;
+    padding:0;background:transparent;border:none;box-shadow:none;
+  }
+  body.sheet-open #ringWrap{width:auto;margin:0}
+  body.sheet-open #ringWrap svg{display:none}
+  body.sheet-open #ringCenter{position:static;display:block}
+  body.sheet-open #phaseLabel{font-size:11px;letter-spacing:1.2px;flex:none;max-width:30vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.sheet-open #countdown{font-size:clamp(24px,7.5vw,32px);letter-spacing:0}
+  body.sheet-open #beatPulse,body.sheet-open #setLabel{display:none}
+  body.sheet-open .sessionRow{flex:none;padding:5px 10px;margin:0;border-radius:10px;gap:0}
+  body.sheet-open .sessionLabel{display:none}
+  body.sheet-open #sessionTimer{font-size:16px}
+  body.sheet-open #controls{display:flex;flex:none;margin:0;gap:6px}
+  body.sheet-open #controls .btn{width:38px;height:38px;padding:0;border-radius:12px;display:flex;align-items:center;justify-content:center}
+  body.sheet-open #controls .lb{display:none}
+  body.sheet-open .ic{display:inline;font-size:15px;line-height:1}
+  body.sheet-open #musicBtn{font-size:16px}
+  body.sheet-open main{padding-bottom:calc(var(--sheetH) + 130px)}
+}
+/* short or landscape phone screens: the panel gets whatever the strip leaves */
+@media (max-width:899px) and (max-height:620px){
+  body.sheet-open #settingsPanel{
+    max-height:max(110px,calc(100vh - 160px));
+    max-height:max(110px,calc(100dvh - 160px));
+  }
+  body.sheet-open main{padding-bottom:calc(var(--sheetH) + 110px)}
+}
 /* desktop / landscape tablet: settings left, timer right */
 @media (min-width:900px){
   body{padding-bottom:20px}
@@ -171,7 +222,7 @@ body.session-active #controls{margin-top:10px}
   .head{grid-area:head;margin-bottom:0}
   .timerCol{grid-area:stage}
   #settingsPanel{
-    grid-area:panel;position:sticky;top:14px;bottom:auto;max-height:calc(100vh - 40px);
+    grid-area:panel;position:sticky;top:14px;bottom:auto;max-height:calc(100vh - 116px);
     transform:none!important;margin:0;padding:0 16px 16px;
   }
   #sheetHandle{position:static;margin:0 0 2px;padding:14px 0 10px}
@@ -182,8 +233,8 @@ body.session-active #controls{margin-top:10px}
   /* during a session the settings panel is hidden entirely; the timer fills the screen */
   body.session-active main{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "stage";gap:14px}
   body.session-active #settingsPanel{display:none}
-  body.session-active{padding-bottom:110px}
-  body.session-active #liveBar{display:flex;align-items:center;gap:14px;flex-direction:row;padding:10px 16px}
+  body.running-active{padding-bottom:110px}
+  body.running-active #liveBar{display:flex;align-items:center;gap:14px;flex-direction:row;padding:10px 16px}
   body.session-active #liveStyles{flex:1;max-width:620px}
   body.session-active #liveRow{flex:1}
 }
@@ -229,10 +280,10 @@ body.session-active #controls{margin-top:10px}
     </section>
 
     <section id="controls">
-      <button id="startBtn" class="btn" type="button">Start</button>
-      <button id="pauseBtn" class="btn subBtn" type="button" disabled>Pause</button>
-      <button id="resetBtn" class="btn subBtn" type="button" disabled>Reset</button>
-      <button id="muteBtn" class="btn subBtn" type="button" aria-label="Mute">🔊</button>
+      <button id="cancelBtn" class="btn cancelBtn" type="button" hidden><span class="ic" aria-hidden="true">✕</span><span class="lb">Cancel</span></button>
+      <button id="startBtn" class="btn" type="button"><span class="ic" aria-hidden="true">▶</span><span class="lb">Start</span></button>
+      <button id="pauseBtn" class="btn subBtn" type="button" disabled><span class="ic" aria-hidden="true">⏸</span><span class="lb">Pause</span></button>
+      <button id="resetBtn" class="btn subBtn" type="button" disabled><span class="ic" aria-hidden="true">↺</span><span class="lb">Reset</span></button>
       <button id="musicBtn" class="btn subBtn off" type="button" aria-label="Music" aria-pressed="false" title="Music on/off">🎵</button>
     </section>
   </div>
@@ -256,6 +307,15 @@ body.session-active #controls{margin-top:10px}
           <button type="button" id="restDown" aria-label="Decrease rest time">−</button>
           <div class="val" id="restVal">30 s</div>
           <button type="button" id="restUp" aria-label="Increase rest time">+</button>
+        </div>
+      </div>
+      <div class="fieldRow">
+        <span>Get ready</span>
+        <div class="segRow mini" id="getReadySeg" role="group" aria-label="Get ready countdown">
+          <button type="button" class="chip" data-gr="0">Off</button>
+          <button type="button" class="chip" data-gr="3">3 s</button>
+          <button type="button" class="chip" data-gr="5">5 s</button>
+          <button type="button" class="chip" data-gr="10">10 s</button>
         </div>
       </div>
       <div class="divider"></div>
@@ -474,7 +534,7 @@ body.session-active #controls{margin-top:10px}
   }
     /* ---------------- audio graph ---------------- */
   var audioCtx=null, masterOut=null, musicBus=null, duckGain=null, sfxBus=null;
-  var noiseBuf=null, muted=false, musicVol=0.7;
+  var noiseBuf=null, musicVol=0.7;
 
   function ensureAudio(){
     try{
@@ -485,7 +545,7 @@ body.session-active #controls{margin-top:10px}
         masterOut=audioCtx.createGain(); masterOut.gain.value=1; masterOut.connect(audioCtx.destination);
         duckGain=audioCtx.createGain(); duckGain.gain.value=1; duckGain.connect(masterOut);
         musicBus=audioCtx.createGain(); musicBus.gain.value=musicVol; musicBus.connect(duckGain);
-        sfxBus=audioCtx.createGain(); sfxBus.gain.value=1; sfxBus.connect(masterOut);
+        sfxBus=audioCtx.createGain(); sfxBus.gain.value=musicVol; sfxBus.connect(masterOut);
         var len=Math.floor(audioCtx.sampleRate*0.5);
         noiseBuf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
         var d=noiseBuf.getChannelData(0);
@@ -582,7 +642,6 @@ body.session-active #controls{margin-top:10px}
      the pumps below only decide WHEN to schedule, never the beat times,
      so the tempo cannot drift. One step = one 16th note. */
   function scheduleStepAt(styleName, step, t){
-    if(muted) return;
     var st=STYLES[styleName];
     var bar=Math.floor(step/16)%st.bars;
     var pat=st.pats[st.arr[bar]];
@@ -711,23 +770,40 @@ body.session-active #controls{margin-top:10px}
   }
   function cueAt(dateMs){ return audioCtx.currentTime+Math.max(0,(dateMs-Date.now())/1000); }
   function cueTick(dateMs){                       // last-3-seconds beep: bright triangle blip
-    if(muted||!audioCtx) return;
+    if(!audioCtx) return;
     var at=cueAt(dateMs);
     addOsc("triangle",1760,at,0.09,0.35,sfxBus);
     duckAt(at);
   }
   function cueChange(dateMs){                     // phase-change cue: rising double blip
-    if(muted||!audioCtx) return;
+    if(!audioCtx) return;
     var at=cueAt(dateMs);
     addOsc("triangle",1318.5,at,0.09,0.35,sfxBus);
     addOsc("triangle",1760,at+0.12,0.11,0.35,sfxBus);
     duckAt(at);
   }
   function playDoneFanfare(){
-    if(muted||!audioCtx) return;
+    if(!audioCtx) return;
     var t=audioCtx.currentTime+0.02;
     var fs=[523.25,659.25,783.99,1046.5];
     for(var i=0;i<fs.length;i++) addOsc("triangle",fs[i],t+i*0.14,0.16,0.4,sfxBus);
+  }
+  function goSound(dateMs){                        // "Go!": sustained major chord, clearly distinct from the tick blip
+    if(!audioCtx) return;
+    var at=cueAt(dateMs);
+    addOsc("triangle",523.25,at,0.30,0.40,sfxBus);
+    addOsc("triangle",659.25,at,0.30,0.40,sfxBus);
+    addOsc("triangle",783.99,at,0.34,0.40,sfxBus);
+    duckAt(at);
+  }
+  // Pre-schedule the get-ready countdown: a beep on each of the last 3 seconds,
+  // then the "Go" chord exactly at the boundary — all on the audio clock.
+  function scheduleReadyCues(){
+    if(!audioCtx) return;
+    var goTs=countdownStartTs+getReadySec*1000;
+    var n=Math.min(3,getReadySec);
+    for(var k=n;k>=1;k--) cueTick(goTs-k*1000);
+    goSound(goTs+40);
   }
 
   /* ---------------- wake lock ---------------- */
@@ -763,8 +839,8 @@ body.session-active #controls{margin-top:10px}
       bpmGridEl=$("bpmGrid"), bpmHintEl=$("bpmHint"),
       previewBtn=$("previewBtn"), volumeEl=$("musicVolume"),
       liveVolumeEl=$("liveVolume"), liveBpmEl=$("liveBpm"),
-      startBtn=$("startBtn"), pauseBtn=$("pauseBtn"), resetBtn=$("resetBtn"), muteBtn=$("muteBtn"),
-      musicBtnEl=$("musicBtn");
+      startBtn=$("startBtn"), pauseBtn=$("pauseBtn"), resetBtn=$("resetBtn"),
+      musicBtnEl=$("musicBtn"), cancelBtn=$("cancelBtn"), getReadySegEl=$("getReadySeg");
   var themeDots=document.querySelectorAll(".themeDot");
   var RING_C=2*Math.PI*140;
 
@@ -773,12 +849,14 @@ body.session-active #controls{margin-top:10px}
   var numSets=3, totalMinutes=5;
   var workoutMs=WORKOUT_MS, restMs=REST_MS;
   var totalDuration=computeTotalSets(workoutMs,restMs,numSets);
-  var status="idle";            // idle | running | paused | done
+  var status="idle";            // idle | countdown | running | paused | done
   var frozenElapsed=0;          // accumulated ms while previously running
   var lastResumeTs=0;           // Date.now() of last start/resume
   var prevPhaseKey=null, resyncCues=false, curPhase=null;
   var intervalId=null;
-  var presetBtns=[], styleBtns=[], modeBtns=[], timeChips=[], bpmChips=[];
+  var getReadySec=3;            // get-ready countdown before the first workout (0 = off)
+  var countdownStartTs=0;       // Date.now() when the get-ready countdown began
+  var presetBtns=[], styleBtns=[], modeBtns=[], timeChips=[], bpmChips=[], getReadyBtns=[];
     /* ---------------- settings UI builders ---------------- */
   function addChip(grid,value,label,cls,onPick,store){
     var b=document.createElement("button");
@@ -943,6 +1021,7 @@ body.session-active #controls{margin-top:10px}
     if(musicBus&&(music.playing||preview.playing)){
       try{ musicBus.gain.cancelScheduledValues(audioCtx.currentTime); musicBus.gain.value=musicVol; }catch(e){}
     }
+    if(sfxBus){ try{ sfxBus.gain.value=musicVol; }catch(e){} }   // the volume slider now owns all audio (mute button was removed)
     savePrefs();
   }
 
@@ -960,7 +1039,7 @@ body.session-active #controls{margin-top:10px}
         theme:document.body.getAttribute("data-theme"),
         bpm:music.bpm, style:music.style, vol:Math.round(musicVol*100),
         mode:mode, numSets:numSets, totalMinutes:totalMinutes,
-        workoutMs:workoutMs, restMs:restMs
+        workoutMs:workoutMs, restMs:restMs, getReadySec:getReadySec
       }));
     }catch(e){}
   }
@@ -976,25 +1055,35 @@ body.session-active #controls{margin-top:10px}
       if(typeof p.restMs==="number"&&p.restMs>=MIN_REST_MS&&p.restMs<=MAX_REST_MS) restMs=p.restMs;
       if(p.numSets>=1&&p.numSets<=MAX_SETS) numSets=p.numSets;
       if(TIME_OPTIONS_MIN.indexOf(p.totalMinutes)!==-1) totalMinutes=p.totalMinutes;
+      if([0,3,5,10].indexOf(p.getReadySec)!==-1) getReadySec=p.getReadySec;
     }catch(e){}
   }
   /* ---------------- UI state ---------------- */
+  function setBtnLabel(btn,txt){ var s=btn.querySelector(".lb"); if(s) s.textContent=txt; else btn.textContent=txt; }
+  function setBtnIcon(btn,ic){ var s=btn.querySelector(".ic"); if(s) s.textContent=ic; }
   function updateButtonStates(){
-    var locked=(status==="running"||status==="paused");
+    var locked=(status==="running"||status==="paused"||status==="countdown");
+    var inCountdown=(status==="countdown");
     startBtn.disabled=!(status==="idle"||status==="done");
-    startBtn.textContent=(status==="done")?"Start over":"Start";
-    pauseBtn.disabled=!locked;
-    pauseBtn.textContent=(status==="paused")?"Resume":"Pause";
+    setBtnLabel(startBtn,(status==="done")?"Start over":"Start");
+    setBtnIcon(startBtn,(status==="done")?"↻":"▶");
+    cancelBtn.hidden=!inCountdown;
+    pauseBtn.disabled=!(status==="running"||status==="paused");
+    setBtnLabel(pauseBtn,(status==="paused")?"Resume":"Pause");
+    setBtnIcon(pauseBtn,(status==="paused")?"▶":"⏸");
     resetBtn.disabled=(status==="idle");
-    // lock mode, sets, total time, workout & rest times while running/paused
+    // lock mode, sets, total time, get-ready & interval times while a session is in progress
     var i;
     for(i=0;i<modeBtns.length;i++) modeBtns[i].disabled=locked;
     for(i=0;i<presetBtns.length;i++) presetBtns[i].disabled=locked;
     for(i=0;i<timeChips.length;i++) timeChips[i].disabled=locked;
+    for(i=0;i<getReadyBtns.length;i++) getReadyBtns[i].disabled=locked;
     workDownEl.disabled=locked; workUpEl.disabled=locked;
     restDownEl.disabled=locked; restUpEl.disabled=locked;
     setsDownEl.disabled=locked; setsUpEl.disabled=locked;
     document.body.classList.toggle("session-active",locked);
+    document.body.classList.toggle("countdown-active",inCountdown);
+    document.body.classList.toggle("running-active",(status==="running"||status==="paused"));
   }
   function setStateClass(cls){
     document.body.classList.remove("state-idle","state-workout","state-rest");
@@ -1032,15 +1121,38 @@ body.session-active #controls{margin-top:10px}
     }
   }
 
+  function paintGetReady(){
+    markSelected(getReadyBtns,function(c){ return Number(c.getAttribute("data-gr"))===getReadySec; });
+  }
+  function selectGetReady(v){
+    getReadySec=v;
+    paintGetReady();
+    savePrefs();
+  }
   /* ---------------- settings sheet (phone slide-up / desktop side panel) -- */
   function isPhone(){ return window.matchMedia("(max-width:899px)").matches; }
   function setSheet(open){
     document.body.classList.toggle("sheet-open",open);
     sheetHandleEl.setAttribute("aria-expanded",open?"true":"false");
+    syncSheetHeight();
   }
+  // Phone sheet: measure the panel so the fixed strip sits exactly on its top edge.
+  function syncSheetHeight(){
+    var b=document.body;
+    if(!b.classList.contains("sheet-open")||!isPhone()){ b.style.removeProperty("--sheetH"); return; }
+    requestAnimationFrame(function(){
+      b.style.setProperty("--sheetH",settingsPanelEl.offsetHeight+"px");
+    });
+  }
+  window.addEventListener("resize",syncSheetHeight);
+  if(window.ResizeObserver){ try{ var so=new ResizeObserver(syncSheetHeight); so.observe(settingsPanelEl); so.observe($("controls")); }catch(e){} }
   // CSS hides the panel entirely while a session is in progress; here we only
   // decide what is shown when the user resets or the workout completes.
-  function restoreAfterSession(){ setSheet(true); }
+  // On phones the done message owns the screen (sheet closed); reset reopens it.
+  function restoreAfterSession(kind){
+    if(isPhone()&&kind==="done"){ setSheet(false); return; }
+    setSheet(true);
+  }
 
   /* ---------------- session lifecycle ---------------- */
   function resetState(){
@@ -1065,16 +1177,46 @@ body.session-active #controls{margin-top:10px}
     updateButtonStates();
   }
   function start(){
-    ensureAudio();
+    ensureAudio();                                 // unlock audio on the Start tap
     if(status==="done"||status==="idle") resetState();
+    if(isPhone()) setSheet(false);                 // tapping Start closes the settings sheet
     refreshPlan();
     cancelCues();
-    status="running";
     frozenElapsed=0;
-    lastResumeTs=Date.now();
     prevPhaseKey=null; resyncCues=false;
     acquireWakeLock();
-    cueChange(Date.now()+40);                     // "go" blip
+    if(getReadySec>0){
+      status="countdown";
+      countdownStartTs=Date.now();
+      scheduleReadyCues();                         // beeps + "Go" pre-scheduled on the audio clock
+      updateButtonStates();
+      if(!intervalId) intervalId=setInterval(tick,100);
+      renderCountdown(getReadySec*1000);
+    }else{
+      status="running";
+      lastResumeTs=Date.now();
+      cueChange(Date.now()+40);                    // immediate "go" blip
+      updateButtonStates();
+      if(!intervalId) intervalId=setInterval(tick,100);
+      tick();
+    }
+  }
+  // The get-ready countdown is displayed but does NOT count toward session time,
+  // sets, the estimated total or total-time mode. The session clock starts at "Go".
+  function renderCountdown(remMs){
+    phaseLabelEl.hidden=false; setLabelEl.hidden=false;
+    ringWrapEl.hidden=false;
+    phaseLabelEl.textContent="Get ready";
+    setLabelEl.textContent=previewSetLabel();
+    countdownEl.textContent=String(Math.max(1,Math.ceil(remMs/1000)));
+    sessionTimerEl.textContent="00:00";
+    ringFillEl.style.strokeDashoffset=String(RING_C);   // empty ring until "Go"
+  }
+  function beginSession(goTs){
+    // goTs may be in the past (tab was hidden past "Go") — elapsed stays correct via timestamps
+    status="running";
+    frozenElapsed=0;
+    lastResumeTs=goTs;
     updateButtonStates();
     if(!intervalId) intervalId=setInterval(tick,100);
     tick();
@@ -1100,6 +1242,12 @@ body.session-active #controls{margin-top:10px}
     updateButtonStates();
   }
   function tick(){
+    if(status==="countdown"){
+      var rem=getReadySec*1000-(Date.now()-countdownStartTs);
+      if(rem<=0) beginSession(countdownStartTs+getReadySec*1000);
+      else renderCountdown(rem);
+      return;
+    }
     if(status!=="running") return;
     var elapsed=frozenElapsed+(Date.now()-lastResumeTs);   // ONE clock
     if(elapsed>=totalDuration){ finish(); return; }
@@ -1137,18 +1285,23 @@ body.session-active #controls{margin-top:10px}
     finalTimeEl.textContent="Total time "+formatTime(totalDuration);
     sessionTimerEl.textContent=formatTime(totalDuration);
     playDoneFanfare();
-    restoreAfterSession();
+    restoreAfterSession("done");
     updateButtonStates();
   }
 
   /* ---------------- events ---------------- */
   startBtn.addEventListener("click",start);
+  cancelBtn.addEventListener("click",function(){ if(status==="countdown") resetState(); });
   pauseBtn.addEventListener("click",togglePause);
   resetBtn.addEventListener("click",resetState);
   sheetHandleEl.addEventListener("click",function(){
-    if(status==="running"||status==="paused"){ if(isPhone()) return; }  // session: stay collapsed on phones
+    if(status==="running"||status==="paused"||status==="countdown"){ if(isPhone()) return; }  // session: stay collapsed on phones
     setSheet(!document.body.classList.contains("sheet-open"));
   });
+  getReadyBtns=Array.prototype.slice.call(getReadySegEl.querySelectorAll("button"));
+  for(var gri=0;gri<getReadyBtns.length;gri++){
+    (function(btn){ btn.addEventListener("click",function(){ selectGetReady(Number(btn.getAttribute("data-gr"))); }); })(getReadyBtns[gri]);
+  }
   workDownEl.addEventListener("click",function(){ bumpWorkout(-1); });
   workUpEl.addEventListener("click",function(){ bumpWorkout(1); });
   restDownEl.addEventListener("click",function(){ bumpRest(-1); });
@@ -1160,13 +1313,6 @@ body.session-active #controls{margin-top:10px}
   previewBtn.addEventListener("click",function(){ preview.playing?stopPreview():startPreview(); });
   volumeEl.addEventListener("input",function(){ onVolume(volumeEl.value); });
   liveVolumeEl.addEventListener("input",function(){ onVolume(liveVolumeEl.value); });
-  muteBtn.addEventListener("click",function(){
-    muted=!muted;
-    muteBtn.textContent=muted?"🔇":"🔊";
-    muteBtn.setAttribute("aria-label",muted?"Unmute":"Mute");
-    ensureAudio();
-    if(masterOut){ try{ masterOut.gain.value=muted?0:1; }catch(e){} }
-  });
   modeBtns=Array.prototype.slice.call(modeSegEl.querySelectorAll("button"));
   for(var mi=0;mi<modeBtns.length;mi++){
     (function(btn){ btn.addEventListener("click",function(){ setMode(btn.getAttribute("data-m")); }); })(modeBtns[mi]);
@@ -1176,8 +1322,8 @@ body.session-active #controls{margin-top:10px}
   }
   document.addEventListener("visibilitychange",function(){
     if(document.visibilityState==="visible"){
-      if(status==="running"){ acquireWakeLock(); tick(); }   // resync from timestamps
-      if(audioCtx&&audioCtx.state==="suspended"&&(music.playing||status==="running")){
+      if(status==="running"||status==="countdown"){ acquireWakeLock(); tick(); }   // resync from timestamps (may cross "Go")
+      if(audioCtx&&audioCtx.state==="suspended"&&(music.playing||status==="running"||status==="countdown")){
         try{ audioCtx.resume(); }catch(e){}
       }
     }else{
@@ -1193,6 +1339,7 @@ body.session-active #controls{margin-top:10px}
   loadPrefs();
   musicSwitchEl.checked=false;                     // music defaults to off
   paintMusicBtn();
+  paintGetReady();
   volumeEl.value=String(Math.round(musicVol*100));
   liveVolumeEl.value=volumeEl.value;
   bpmHintEl.textContent="· suggested "+STYLES[music.style].bpm;
@@ -1213,6 +1360,9 @@ body.session-active #controls{margin-top:10px}
     get preview(){ return {playing:preview.playing,style:preview.style,bpm:preview.bpm}; },
     get audioState(){ return audioCtx ? audioCtx.state : "none"; },
     get mode(){ return mode; },
+    get getReady(){ return getReadySec; },
+    get countdownRem(){ return (status==="countdown")?Math.max(0,getReadySec*1000-(Date.now()-countdownStartTs)):null; },
+    setGetReady:function(v){ if([0,3,5,10].indexOf(v)!==-1){ getReadySec=v; paintGetReady(); } },
     get plan(){ return {workoutMs:workoutMs,restMs:restMs,numSets:numSets,totalMinutes:totalMinutes,totalMs:totalDuration}; },
     setPlan:function(p){
       if(p.workoutMs!=null) workoutMs=p.workoutMs;
